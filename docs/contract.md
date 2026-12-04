@@ -111,6 +111,8 @@ LOBBY ──► QUESTION_ACTIVE ──► QUESTION_RESULT ──► LEADERBOARD 
 | `room:error` | İstemci | `{ "code": "ROOM_NOT_FOUND", "message": "Bu PIN ile aktif oda bulunamadı." }` |
 
 ### Hata Kodları (`room:error`)
+- `INVALID_NICKNAME`: Takma ad 2-20 karakter olmalı.
+- `QUIZ_NOT_FOUND`: Verilen quizId ile quiz bulunamadı.
 - `ROOM_NOT_FOUND`: Girilen PIN geçersiz veya oyun kapanmış.
 - `GAME_ALREADY_STARTED`: Oyun başladıktan sonra katılım kapalı.
 - `NICKNAME_TAKEN`: Bu odada aynı takma ad kullanılıyor.
