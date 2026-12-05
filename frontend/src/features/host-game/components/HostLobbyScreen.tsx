@@ -3,6 +3,7 @@ import { Check, Copy, Loader2, Play, Users, Wifi } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { useHostStore } from '../store/useHostStore';
 import { resetHostedGame, startHostedGame } from '../services/hostSocket';
+import { LobbyQrCode } from './LobbyQrCode';
 
 function formatPin(pin: string): string {
   const digits = pin.replace(/\s+/g, '');
@@ -176,7 +177,18 @@ export function HostLobbyScreen() {
             )}
           </div>
 
-          <div className="mt-6 flex flex-col gap-2.5">
+          <div className="mt-5 flex items-center gap-4 border-t border-slate-800 pt-5">
+            <LobbyQrCode url={playUrl} className="w-32 shrink-0 sm:w-36" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-slate-100">QR ile katıl</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                Kameranla okutup doğrudan{' '}
+                <span className="font-semibold text-slate-100">/play</span> sayfasını aç.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-col gap-2.5">
             <button
               type="button"
               disabled={players.length === 0 || isBusy}

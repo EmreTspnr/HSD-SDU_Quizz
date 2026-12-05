@@ -5,6 +5,7 @@ import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import type { Player } from '@/shared/contracts';
 import { useHostStore } from '../store/useHostStore';
 import { resetHostedGame } from '../services/hostSocket';
+import { PodiumConfetti } from './PodiumConfetti';
 
 interface PodiumSlot {
   rank: 1 | 2 | 3;
@@ -61,6 +62,7 @@ export function HostPodiumScreen() {
 
   return (
     <section aria-labelledby="host-podium-heading" className="mx-auto w-full max-w-5xl">
+      <PodiumConfetti />
       <div className="flex flex-col items-center text-center">
         <img
           src={hsdLogoWhite}
