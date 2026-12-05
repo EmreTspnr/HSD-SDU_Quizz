@@ -118,3 +118,4 @@ LOBBY ──► QUESTION_ACTIVE ──► QUESTION_RESULT ──► LEADERBOARD 
 - `NICKNAME_TAKEN`: Bu odada aynı takma ad kullanılıyor.
 - `INVALID_ANSWER`: Süre doldu veya oyuncu bu soruyu zaten yanıtladı.
 - `UNAUTHORIZED_HOST`: Sadece odayı açan Host bu aksiyonu çalıştırabilir.
+- `SERVER_ERROR`: Sunucuda beklenmeyen bir hata oluştu (örn. veritabanına ulaşılamadı).
