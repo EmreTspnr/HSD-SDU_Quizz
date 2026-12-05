@@ -1,16 +1,19 @@
 """
-[BE 2] Oyun motoru: oda state yönetimi, PIN üretimi, soru akışı ve puanlama.
+[BE 2] Oyun motoru: oda state yönetimi, PIN üretimi, soru akışı, puanlama ve yeniden bağlanma.
 Sözleşme: docs/contract.md -> Bölüm 4 & 5
 """
 import asyncio
 import random
+import secrets
 import time
 from dataclasses import dataclass, field
 from enum import Enum
 
 from app.engine.scoring import calculate_points
 
-GRACE_MS = 300  # ağ gecikmesi toleransı: süre bitiminden sonra bu kadar daha cevap kabul edilir
+GRACE_MS = 300  # cevap için ağ gecikmesi toleransı
+DISCONNECT_GRACE_SEC = 8  # kopan oyuncuyu "herkes cevapladı mı" hesabında bu kadar bekle
+LOBBY_GRACE_SEC = 20  # lobide kopan oyuncu bu sürede dönmezse silinir
 
 
 class GameError(Exception):
@@ -32,11 +35,16 @@ class Phase(str, Enum):
 
 @dataclass
 class Player:
-    id: str  # socket sid
+    id: str  # kalıcı oyuncu kimliği (socket id DEĞİL)
     nickname: str
+    sid: str  # şu anki socket bağlantısı, yeniden bağlanınca değişir
+    token: str  # gizli yeniden bağlanma anahtarı, kimseye gösterilmez
     score: int = 0
     streak: int = 0
     correct_time_ms: int = 0  # eşitlikte hızlı olan öne geçsin diye
+    connected: bool = True
+    disconnected_at: float | None = None  # time.monotonic()
+    last_result: dict | None = None  # son player:question_result
 
     def to_dict(self) -> dict:
         return {
@@ -59,11 +67,14 @@ class RoomState:
     host_sid: str
     quiz: dict
     phase: Phase = Phase.LOBBY
-    players: dict[str, Player] = field(default_factory=dict)  # sid -> Player
+    players: dict[str, Player] = field(default_factory=dict)  # player_id -> Player
     current_question: int = -1
     question_started_at: float = 0.0  # time.monotonic()
-    answers: dict[str, Answer] = field(default_factory=dict)  # sid -> Answer
+    question_started_ms: int = 0  # epoch ms (istemciye gönderilen)
+    answers: dict[str, Answer] = field(default_factory=dict)  # player_id -> Answer
     timer_task: asyncio.Task | None = None
+    last_ended: dict | None = None  # son game:question_ended
+    last_finished: dict | None = None  # game:finished
 
     @property
     def question(self) -> dict:
@@ -73,6 +84,7 @@ class RoomState:
 class GameManager:
     def __init__(self) -> None:
         self.rooms: dict[str, RoomState] = {}
+        self.sid_index: dict[str, tuple[str, str]] = {}  # sid -> (pin, player_id)
 
     # ---------- Oda ve oyuncu ----------
 
@@ -112,17 +124,73 @@ class GameManager:
         if any(p.nickname.lower() == nickname.lower() for p in room.players.values()):
             raise GameError("NICKNAME_TAKEN", "Bu takma ad bu odada kullanılıyor.")
 
-        player = Player(id=sid, nickname=nickname)
-        room.players[sid] = player
+        player = Player(
+            id=f"player_{secrets.token_hex(4)}",
+            nickname=nickname,
+            sid=sid,
+            token=secrets.token_urlsafe(16),
+        )
+        room.players[player.id] = player
+        self.sid_index[sid] = (room.pin, player.id)
         return player
 
-    def remove_player_from_lobby(self, sid: str) -> str | None:
-        """Lobideki oyuncu ayrılırsa siler ve odanın PIN'ini döner."""
-        for pin, room in self.rooms.items():
-            if room.phase == Phase.LOBBY and sid in room.players:
-                del room.players[sid]
-                return pin
-        return None
+    def remove_player(self, room: RoomState, player: Player) -> None:
+        room.players.pop(player.id, None)
+        room.answers.pop(player.id, None)
+        self.sid_index.pop(player.sid, None)
+
+    def find_by_sid(self, sid: str) -> tuple[RoomState, Player] | None:
+        entry = self.sid_index.get(sid)
+        if entry is None:
+            return None
+        room = self.rooms.get(entry[0])
+        if room is None:
+            return None
+        player = room.players.get(entry[1])
+        if player is None or player.sid != sid:
+            return None
+        return room, player
+
+    def mark_disconnected(self, sid: str) -> tuple[RoomState, Player] | None:
+        """
+        Bağlantısı kopan oyuncuyu 'bağlı değil' yapar (silmez).
+        Host, bilinmeyen ya da yerine yenisi gelmiş eski bağlantı ise None döner.
+        """
+        entry = self.sid_index.pop(sid, None)
+        if entry is None:
+            return None
+        room = self.rooms.get(entry[0])
+        player = room.players.get(entry[1]) if room else None
+        if room is None or player is None or player.sid != sid:
+            return None
+        player.connected = False
+        player.disconnected_at = time.monotonic()
+        return room, player
+
+    def rejoin_player(
+        self, pin: str, token: str, new_sid: str
+    ) -> tuple[RoomState, Player, str]:
+        """Token'a göre oyuncuyu yeni bağlantıya bağlar. (oda, oyuncu, eski sid) döner."""
+        room = self.get_room(pin)
+        token_bytes = str(token or "").encode()
+        player = next(
+            (
+                p
+                for p in room.players.values()
+                if secrets.compare_digest(p.token.encode(), token_bytes)
+            ),
+            None,
+        )
+        if player is None:
+            raise GameError("INVALID_TOKEN", "Oturum bulunamadı, odaya yeniden katıl.")
+
+        old_sid = player.sid
+        self.sid_index.pop(old_sid, None)
+        player.sid = new_sid
+        player.connected = True
+        player.disconnected_at = None
+        self.sid_index[new_sid] = (room.pin, player.id)
+        return room, player, old_sid
 
     def players_payload(self, room: RoomState) -> dict:
         return {
@@ -132,12 +200,7 @@ class GameManager:
 
     # ---------- Soru akışı ----------
 
-    def begin_question(self, room: RoomState) -> dict:
-        """Sıradaki soruyu başlatır. Dönen payload'da correctOptionId YOK."""
-        room.current_question += 1
-        room.phase = Phase.QUESTION_ACTIVE
-        room.answers = {}
-        room.question_started_at = time.monotonic()
+    def _question_payload(self, room: RoomState) -> dict:
         q = room.question
         return {
             "questionIndex": room.current_question,
@@ -145,18 +208,52 @@ class GameManager:
             "text": q["text"],
             "options": q["options"],
             "durationSec": q["durationSec"],
-            "startedAt": int(time.time() * 1000),
+            "startedAt": room.question_started_ms,
         }
+
+    def begin_question(self, room: RoomState) -> dict:
+        """Sıradaki soruyu başlatır. Dönen payload'da correctOptionId YOK."""
+        room.current_question += 1
+        room.phase = Phase.QUESTION_ACTIVE
+        room.answers = {}
+        room.question_started_at = time.monotonic()
+        room.question_started_ms = int(time.time() * 1000)
+        return self._question_payload(room)
+
+    def _required_ids(self, room: RoomState) -> set[str]:
+        """Cevabı beklenen oyuncular: bağlı olanlar + az önce kopmuş olanlar."""
+        now = time.monotonic()
+        return {
+            p.id
+            for p in room.players.values()
+            if p.connected
+            or (
+                p.disconnected_at is not None
+                and now - p.disconnected_at < DISCONNECT_GRACE_SEC
+            )
+        }
+
+    def answer_progress(self, room: RoomState) -> tuple[int, int]:
+        """(cevaplayan sayısı, beklenen toplam) döner."""
+        answered = set(room.answers)
+        return len(answered), len(self._required_ids(room) | answered)
+
+    def everyone_answered(self, room: RoomState) -> bool:
+        required = self._required_ids(room)
+        return bool(required) and required <= set(room.answers)
 
     def submit_answer(
         self, room: RoomState, sid: str, question_index: int, option_id: str
     ) -> tuple[int, int]:
-        """Cevabı kaydeder. (cevaplayan sayısı, toplam oyuncu) döner."""
-        if sid not in room.players:
+        """Cevabı kaydeder. (cevaplayan sayısı, beklenen toplam) döner."""
+        found = self.find_by_sid(sid)
+        if found is None or found[0] is not room:
             raise GameError("INVALID_ANSWER", "Bu odada oyuncu değilsin.")
+        player = found[1]
+
         if room.phase != Phase.QUESTION_ACTIVE or question_index != room.current_question:
             raise GameError("INVALID_ANSWER", "Süre doldu veya soru değişti.")
-        if sid in room.answers:
+        if player.id in room.answers:
             raise GameError("INVALID_ANSWER", "Bu soruyu zaten yanıtladın.")
 
         q = room.question
@@ -169,15 +266,17 @@ class GameManager:
         if elapsed_ms > limit_ms + GRACE_MS:
             raise GameError("INVALID_ANSWER", "Süre doldu.")
 
-        room.answers[sid] = Answer(option_id=option_id, response_ms=min(elapsed_ms, limit_ms))
-        return len(room.answers), len(room.players)
+        room.answers[player.id] = Answer(
+            option_id=option_id, response_ms=min(elapsed_ms, limit_ms)
+        )
+        return self.answer_progress(room)
 
     def finish_question(
         self, room: RoomState
     ) -> tuple[dict, dict[str, dict]] | None:
         """
         Soruyu bitirir, puanları hesaplar.
-        Dönen: (game:question_ended payload'ı, {sid: player:question_result payload'ı})
+        Dönen: (game:question_ended payload'ı, {player_id: player:question_result payload'ı})
         Soru zaten bitmişse None döner (zamanlayıcı ile erken bitirme çakışabilir).
         """
         if room.phase != Phase.QUESTION_ACTIVE:
@@ -187,10 +286,10 @@ class GameManager:
         q = room.question
         limit_ms = q["durationSec"] * 1000
         counts = {o["id"]: 0 for o in q["options"]}
-        outcome: dict[str, tuple[bool, int]] = {}  # sid -> (doğru mu, kazanılan puan)
+        outcome: dict[str, tuple[bool, int]] = {}  # player_id -> (doğru mu, puan)
 
-        for sid, player in room.players.items():
-            answer = room.answers.get(sid)
+        for player_id, player in room.players.items():
+            answer = room.answers.get(player_id)
             is_correct = answer is not None and answer.option_id == q["correctOptionId"]
             if answer is not None:
                 counts[answer.option_id] += 1
@@ -208,7 +307,7 @@ class GameManager:
             else:
                 player.streak = 0
             player.score += points
-            outcome[sid] = (is_correct, points)
+            outcome[player_id] = (is_correct, points)
 
         board = self.leaderboard(room)
         ranks = {entry["id"]: i + 1 for i, entry in enumerate(board)}
@@ -220,15 +319,20 @@ class GameManager:
             "leaderboard": board,
         }
         per_player = {
-            sid: {
+            player_id: {
                 "isCorrect": is_correct,
                 "earnedPoints": points,
-                "totalScore": room.players[sid].score,
-                "rank": ranks[sid],
-                "streak": room.players[sid].streak,
+                "totalScore": room.players[player_id].score,
+                "rank": ranks[player_id],
+                "streak": room.players[player_id].streak,
             }
-            for sid, (is_correct, points) in outcome.items()
+            for player_id, (is_correct, points) in outcome.items()
         }
+
+        # Yeniden bağlanan oyuncuya gösterebilmek için sakla
+        room.last_ended = ended
+        for player_id, payload in per_player.items():
+            room.players[player_id].last_result = payload
         return ended, per_player
 
     def leaderboard(self, room: RoomState) -> list[dict]:
@@ -243,7 +347,49 @@ class GameManager:
     def finish_game(self, room: RoomState) -> dict:
         room.phase = Phase.GAME_OVER
         board = self.leaderboard(room)
-        return {"podium": board[:3], "leaderboard": board}
+        room.last_finished = {"podium": board[:3], "leaderboard": board}
+        return room.last_finished
+
+    # ---------- Yeniden bağlanan oyuncuya durum özeti ----------
+
+    def player_state(self, room: RoomState, player: Player) -> dict:
+        rank = None
+        if room.phase != Phase.LOBBY:
+            board = self.leaderboard(room)
+            rank = next(
+                (i + 1 for i, e in enumerate(board) if e["id"] == player.id), None
+            )
+
+        state = {
+            "pin": room.pin,
+            "playerId": player.id,
+            "nickname": player.nickname,
+            "quizTitle": room.quiz["title"],
+            "phase": room.phase.value,
+            "score": player.score,
+            "streak": player.streak,
+            "rank": rank,
+            "serverTime": int(time.time() * 1000),
+        }
+
+        if room.phase == Phase.LOBBY:
+            state["players"] = [p.to_dict() for p in room.players.values()]
+        elif room.phase == Phase.QUESTION_ACTIVE:
+            limit_ms = room.question["durationSec"] * 1000
+            elapsed_ms = int((time.monotonic() - room.question_started_at) * 1000)
+            state["question"] = {
+                **self._question_payload(room),
+                "remainingMs": max(0, limit_ms - elapsed_ms),
+            }
+            answer = room.answers.get(player.id)
+            state["hasAnswered"] = answer is not None
+            state["answeredOptionId"] = answer.option_id if answer else None
+        elif room.phase == Phase.QUESTION_RESULT:
+            state["questionEnded"] = room.last_ended
+            state["myResult"] = player.last_result
+        elif room.phase == Phase.GAME_OVER:
+            state["finished"] = room.last_finished
+        return state
 
 
 game_manager = GameManager()
