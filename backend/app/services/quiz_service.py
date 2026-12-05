@@ -58,3 +58,10 @@ async def update_quiz(quiz_id: str, data: QuizIn) -> QuizOut | None:
 async def delete_quiz(quiz_id: str) -> bool:
     result = await db.quizzes.delete_one({"_id": quiz_id})
     return result.deleted_count == 1
+
+async def get_quiz_for_game(quiz_id: str) -> dict | None:
+    """Real-time tarafı için: mock_quiz.get_quiz ile aynı biçimde (camelCase sözlük) döner."""
+    quiz = await get_quiz(quiz_id)
+    if quiz is None:
+        return None
+    return quiz.model_dump(by_alias=True, mode="json")
