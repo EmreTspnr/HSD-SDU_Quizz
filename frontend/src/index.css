@@ -1,1 +1,29 @@
 @import "tailwindcss";
+
+/*
+ * HSD vurgu rengi (logodaki kırmızı). Koyu slate zemin üzerinde:
+ * - hsd: dolgu (beyaz metinle ~6:1 kontrast)
+ * - hsd-bright: koyu zemin üstünde metin/çizgi (~6:1 kontrast)
+ */
+@theme {
+  --color-hsd: #c7000b;
+  --color-hsd-hover: #dc1420;
+  --color-hsd-deep: #8f0008;
+  --color-hsd-bright: #ff4752;
+}
+
+/* Bekleme ekranındaki isim kartının tek seferlik girişi (motion-safe ile kullanılır) */
+@theme {
+  --animate-name-in: name-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  @keyframes name-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
