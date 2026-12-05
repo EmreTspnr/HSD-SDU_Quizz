@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Users } from 'lucide-react';
 import { usePlayerStore } from '../store/usePlayerStore';
+import { StatusNote } from './StatusNote';
 
 function playerCountText(count: number): string {
   if (count <= 1) return 'Şimdilik sadece sen varsın';
@@ -50,13 +51,7 @@ export function WaitingScreen() {
         <span className="tabular-nums">{playerCountText(playerCount)}</span>
       </p>
 
-      <p className="mt-10 flex items-start gap-3 border-t border-slate-800 pt-5 text-base text-slate-400">
-        <span className="relative mt-2 flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
-          <span className="absolute inline-flex h-full w-full rounded-full bg-hsd-bright opacity-60 motion-safe:animate-ping" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-hsd-bright" />
-        </span>
-        Host oyunu başlatınca ilk soru burada açılacak.
-      </p>
+      <StatusNote>Host oyunu başlatınca ilk soru burada açılacak.</StatusNote>
     </section>
   );
 }

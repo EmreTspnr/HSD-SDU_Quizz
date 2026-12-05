@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { JoinForm } from '../components/JoinForm';
 import { WaitingScreen } from '../components/WaitingScreen';
+import { QuestionScreen } from '../components/QuestionScreen';
+import { ResultScreen } from '../components/ResultScreen';
+import { FinalScreen } from '../components/FinalScreen';
 import { DevTestRoom } from '../components/DevTestRoom';
 
 /** Logo dosyası gelene kadar yer tutucu */
@@ -17,36 +20,46 @@ function HsdWordmark() {
 }
 
 /**
- * [FE 2] Oyuncu ekranı: PIN + takma ad → bekleme (LOBBY).
+ * [FE 2] Oyuncu ekranı: giriş → lobi → soru → sonuç → final.
+ * Hangi ekranın görüneceğine yalnızca store'daki `phase` karar verir.
  * Socket dinleyicileri burada değil, services/playerSocket.ts içinde tek sefer kurulur.
- * Soru / sonuç ekranları sonraki adımda phase'e göre eklenecek.
  */
 export function PlayerGamePage() {
   const phase = usePlayerStore((state) => state.phase);
+  const nickname = usePlayerStore((state) => state.nickname);
+  const questionIndex = usePlayerStore((state) => state.currentQuestion?.questionIndex);
+  const hasDevRoom = usePlayerStore((state) => state.devTestRoom.pin !== null);
   // PIN taslağı sayfada tutulur ki dev aracı formu doldurabilsin
   const [pinDraft, setPinDraft] = useState('');
 
-  const inLobby = phase === 'LOBBY';
+  const isJoined = phase !== 'IDLE';
+  const showDevTools = import.meta.env.DEV && (!isJoined || hasDevRoom);
+  // Bu sekme test odasının host'u ve oyuncu değilse kontroller formun üstünde dursun
+  const devToolsFirst = showDevTools && hasDevRoom && !isJoined;
+  const devTools = showDevTools && (
+    <DevTestRoom onUsePin={setPinDraft} canUsePin={phase === 'IDLE'} />
+  );
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col px-5 pt-6 pb-10 caret-hsd-bright selection:bg-hsd/60 selection:text-white">
-      <header>
+      <header className="flex items-center justify-between gap-4">
         <HsdWordmark />
+        {isJoined && phase !== 'LOBBY' && (
+          <p className="min-w-0 truncate text-sm font-semibold text-slate-300">{nickname}</p>
+        )}
       </header>
 
-      <div className="pt-12">
-        {inLobby ? (
-          <WaitingScreen />
-        ) : (
-          <JoinForm pin={pinDraft} onPinChange={setPinDraft} />
-        )}
+      {devToolsFirst && <div className="pt-8">{devTools}</div>}
+
+      <div className={phase === 'IDLE' || phase === 'LOBBY' ? 'pt-12' : 'pt-8'}>
+        {phase === 'IDLE' && <JoinForm pin={pinDraft} onPinChange={setPinDraft} />}
+        {phase === 'LOBBY' && <WaitingScreen />}
+        {phase === 'QUESTION_ACTIVE' && <QuestionScreen key={questionIndex} />}
+        {(phase === 'QUESTION_RESULT' || phase === 'LEADERBOARD') && <ResultScreen />}
+        {phase === 'GAME_OVER' && <FinalScreen />}
       </div>
 
-      {import.meta.env.DEV && !inLobby && (
-        <div className="mt-auto pt-12">
-          <DevTestRoom onUsePin={setPinDraft} />
-        </div>
-      )}
+      {showDevTools && !devToolsFirst && <div className="mt-auto pt-12">{devTools}</div>}
     </main>
   );
 }
