@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { CheckCircle2, Clock, Flame, Loader2, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleMinus, Clock, Flame, Loader2, XCircle } from 'lucide-react';
 import { OPTION_COLORS } from '@/shared/ui';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { StatusNote } from './StatusNote';
@@ -26,10 +26,22 @@ export function ResultScreen() {
     );
   }
 
-  // Backend cevapsız oyuncuya da isCorrect:false gönderir; ayrımı yerel cevap durumundan yaparız
-  const didAnswer = answerStatus === 'answered';
-  const verdict = result.isCorrect ? 'correct' : didAnswer ? 'wrong' : 'missed';
-  const correctOption = question?.options.find((option) => option.id === correctOptionId);
+  // Backend cevapsız oyuncuya da isCorrect:false gönderir; ayrımı yerel cevap durumundan yaparız.
+  // Sonuç ekranına yeniden bağlanarak dönüldüyse cevap verilip verilmediği bilinmez.
+  const verdict = result.isCorrect
+    ? 'correct'
+    : answerStatus === 'answered'
+      ? 'wrong'
+      : answerStatus === 'unknown'
+        ? 'unscored'
+        : 'missed';
+  // Yeniden bağlanınca soru metni gelmeyebilir; o zaman sadece şık harfi gösterilir
+  const correctOption = correctOptionId
+    ? (question?.options.find((option) => option.id === correctOptionId) ?? {
+        id: correctOptionId,
+        text: '',
+      })
+    : null;
   const isLastQuestion = question
     ? question.questionIndex + 1 >= question.totalQuestions
     : false;
@@ -50,6 +62,12 @@ export function ResultScreen() {
     missed: {
       title: 'Cevap vermedin',
       Icon: Clock,
+      slab: 'bg-slate-800 text-slate-50',
+      icon: 'text-slate-300',
+    },
+    unscored: {
+      title: 'Puan alamadın',
+      Icon: CircleMinus,
       slab: 'bg-slate-800 text-slate-50',
       icon: 'text-slate-300',
     },

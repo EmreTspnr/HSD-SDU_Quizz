@@ -16,12 +16,14 @@ export function QuestionScreen() {
   const selectedOption = usePlayerStore((state) => state.selectedOption);
   const answerStatus = usePlayerStore((state) => state.answerStatus);
   const gameError = usePlayerStore((state) => state.gameError);
+  const online = usePlayerStore((state) => state.connection === 'online');
   const timeUp = useTimeUp(receivedAt, question?.durationSec ?? 0);
 
   if (!question || receivedAt === null) return null;
 
   const selected = question.options.find((option) => option.id === selectedOption) ?? null;
   const canAnswer = answerStatus === 'idle' && !timeUp;
+  const isAnswered = answerStatus === 'sending' || answerStatus === 'answered';
 
   return (
     <section aria-labelledby="question-text">
@@ -42,19 +44,26 @@ export function QuestionScreen() {
 
       <div className="mt-6">
         {canAnswer && (
-          <div role="group" aria-label="Şıklar" className="grid gap-3">
+          // Bağlantı koptuysa şıklar görünür kalır ama basılamaz (üstte bağlantı şeridi var)
+          <div
+            role="group"
+            aria-label="Şıklar"
+            aria-disabled={!online || undefined}
+            className={`grid gap-3 transition-opacity duration-200 ${online ? '' : 'opacity-50'}`}
+          >
             {question.options.map((option) => (
               <OptionTile
                 key={option.id}
                 id={option.id}
                 text={option.text}
+                disabled={!online}
                 onClick={() => submitAnswer(option.id)}
               />
             ))}
           </div>
         )}
 
-        {(answerStatus === 'sending' || answerStatus === 'answered') && selected && (
+        {isAnswered && (
           <AnsweredPanel option={selected} confirmed={answerStatus === 'answered'} />
         )}
 
@@ -68,12 +77,18 @@ export function QuestionScreen() {
   );
 }
 
-function AnsweredPanel({ option, confirmed }: { option: QuestionOption; confirmed: boolean }) {
+function AnsweredPanel({
+  option,
+  confirmed,
+}: {
+  option: QuestionOption | null;
+  confirmed: boolean;
+}) {
   return (
     <div>
-      <OptionTile id={option.id} text={option.text} selected disabled />
+      {option && <OptionTile id={option.id} text={option.text} selected disabled />}
       <p
-        className="mt-5 flex items-center gap-2.5 text-xl font-bold text-slate-50"
+        className={`${option ? 'mt-5' : ''} flex items-center gap-2.5 text-xl font-bold text-slate-50`}
         role="status"
       >
         {confirmed ? (

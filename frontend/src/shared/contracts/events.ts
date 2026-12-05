@@ -10,6 +10,7 @@ export const SOCKET_EVENTS = {
   HOST_END_QUESTION: 'host:end_question',
   PLAYER_JOIN_ROOM: 'player:join_room',
   PLAYER_SUBMIT_ANSWER: 'player:submit_answer',
+  PLAYER_REJOIN_ROOM: 'player:rejoin_room',
 
   // Server -> Client
   ROOM_CREATED: 'room:created',
@@ -22,6 +23,8 @@ export const SOCKET_EVENTS = {
   PLAYER_QUESTION_RESULT: 'player:question_result',
   GAME_FINISHED: 'game:finished',
   ROOM_ERROR: 'room:error',
+  PLAYER_REJOINED: 'player:rejoined',
+  ROOM_CLOSED: 'room:closed',
 } as const;
 
 export type SocketEventName = (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];

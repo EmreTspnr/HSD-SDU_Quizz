@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { JoinForm } from '../components/JoinForm';
@@ -7,6 +7,10 @@ import { QuestionScreen } from '../components/QuestionScreen';
 import { ResultScreen } from '../components/ResultScreen';
 import { FinalScreen } from '../components/FinalScreen';
 import { DevTestRoom } from '../components/DevTestRoom';
+import { ConnectionBanner } from '../components/ConnectionBanner';
+import { ReconnectingScreen } from '../components/ReconnectingScreen';
+import { ClosedScreen } from '../components/ClosedScreen';
+import { resumePlayerSession } from '../services/playerSocket';
 
 /** Resmi HSD logosu ve Quizz başlık kilidi */
 function HsdWordmark() {
@@ -35,11 +39,30 @@ export function PlayerGamePage() {
   const nickname = usePlayerStore((state) => state.nickname);
   const questionIndex = usePlayerStore((state) => state.currentQuestion?.questionIndex);
   const hasDevRoom = usePlayerStore((state) => state.devTestRoom.pin !== null);
+  const connection = usePlayerStore((state) => state.connection);
+  const isClosed = usePlayerStore((state) => state.closedReason !== null);
+  const pinSuggestion = usePlayerStore((state) => state.pinSuggestion);
+  const consumePinSuggestion = usePlayerStore((state) => state.consumePinSuggestion);
   // PIN taslağı sayfada tutulur ki dev aracı formu doldurabilsin
   const [pinDraft, setPinDraft] = useState('');
 
+  // Sayfa yenilendiyse ya da sekme yeniden açıldıysa kayıtlı oyuna geri dön
+  useEffect(() => {
+    resumePlayerSession();
+  }, []);
+
+  // Geri dönülemeyen oturumun PIN'i (oda hâlâ açık) forma hazır yazılsın
+  useEffect(() => {
+    if (!pinSuggestion) return;
+    setPinDraft(pinSuggestion);
+    consumePinSuggestion();
+  }, [pinSuggestion, consumePinSuggestion]);
+
   const isJoined = phase !== 'IDLE';
-  const showDevTools = import.meta.env.DEV && (!isJoined || hasDevRoom);
+  // Kayıtlı oturumla açıldı, henüz odaya geri dönülmedi
+  const isResuming = phase === 'IDLE' && connection !== 'online';
+  const showDevTools =
+    import.meta.env.DEV && !isResuming && !isClosed && (!isJoined || hasDevRoom);
   // Bu sekme test odasının host'u ve oyuncu değilse kontroller formun üstünde dursun
   const devToolsFirst = showDevTools && hasDevRoom && !isJoined;
   const devTools = showDevTools && (
@@ -57,12 +80,22 @@ export function PlayerGamePage() {
 
       {devToolsFirst && <div className="pt-8">{devTools}</div>}
 
+      {isJoined && <ConnectionBanner />}
+
       <div className={phase === 'IDLE' || phase === 'LOBBY' ? 'pt-12' : 'pt-8'}>
-        {phase === 'IDLE' && <JoinForm pin={pinDraft} onPinChange={setPinDraft} />}
-        {phase === 'LOBBY' && <WaitingScreen />}
-        {phase === 'QUESTION_ACTIVE' && <QuestionScreen key={questionIndex} />}
-        {(phase === 'QUESTION_RESULT' || phase === 'LEADERBOARD') && <ResultScreen />}
-        {phase === 'GAME_OVER' && <FinalScreen />}
+        {isClosed ? (
+          <ClosedScreen />
+        ) : isResuming ? (
+          <ReconnectingScreen />
+        ) : (
+          <>
+            {phase === 'IDLE' && <JoinForm pin={pinDraft} onPinChange={setPinDraft} />}
+            {phase === 'LOBBY' && <WaitingScreen />}
+            {phase === 'QUESTION_ACTIVE' && <QuestionScreen key={questionIndex} />}
+            {(phase === 'QUESTION_RESULT' || phase === 'LEADERBOARD') && <ResultScreen />}
+            {phase === 'GAME_OVER' && <FinalScreen />}
+          </>
+        )}
       </div>
 
       {showDevTools && !devToolsFirst && <div className="mt-auto pt-12">{devTools}</div>}

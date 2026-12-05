@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { Trophy } from 'lucide-react';
 import { usePlayerStore } from '../store/usePlayerStore';
+import { leaveGame } from '../services/playerSocket';
 
 /** game:finished: oyuncunun final sırası, puanı ve podyum */
 export function FinalScreen() {
   const finalResult = usePlayerStore((state) => state.finalResult);
   const playerId = usePlayerStore((state) => state.playerId);
   const nickname = usePlayerStore((state) => state.nickname);
-  const leaveGame = usePlayerStore((state) => state.leaveGame);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {

@@ -76,6 +76,12 @@ export interface PlayerSubmitAnswerPayload {
   optionId: OptionId;
 }
 
+/** Bağlantısı kopan / sayfayı yenileyen oyuncu aynı oyuncu olarak geri döner */
+export interface PlayerRejoinRoomPayload {
+  pin: string;
+  reconnectToken: string;
+}
+
 /* ==================== Server -> Client Payloads ==================== */
 
 export interface RoomCreatedPayload {
@@ -87,9 +93,12 @@ export interface RoomCreatedPayload {
 
 export interface PlayerJoinedPayload {
   pin: string;
+  /** Oyuncuya özel kalıcı kimlik (player_...), socket id değil */
   playerId: string;
   nickname: string;
   quizTitle: string;
+  /** player:rejoin_room ile geri dönmek için saklanır */
+  reconnectToken: string;
 }
 
 export interface RoomPlayersUpdatedPayload {
@@ -137,6 +146,47 @@ export interface GameFinishedPayload {
   leaderboard: Player[];
 }
 
+/** player:rejoined içindeki aktif soru: game:question_started + kalan süre */
+export interface RejoinQuestionState extends QuestionStartedPayload {
+  remainingMs: number;
+}
+
+interface PlayerRejoinedBase {
+  pin: string;
+  playerId: string;
+  nickname: string;
+  quizTitle: string;
+  score: number;
+  streak: number;
+  /** LOBBY'de null */
+  rank: number | null;
+  serverTime: number;
+}
+
+/** player:rejoined durum özeti. Hangi alanların geleceğini `phase` belirler. */
+export type PlayerRejoinedPayload = PlayerRejoinedBase &
+  (
+    | { phase: 'LOBBY'; players: Player[] }
+    | {
+        phase: 'QUESTION_ACTIVE';
+        question: RejoinQuestionState;
+        hasAnswered: boolean;
+        answeredOptionId: OptionId | null;
+      }
+    | {
+        phase: 'QUESTION_RESULT';
+        questionEnded: QuestionEndedPayload;
+        myResult: PlayerQuestionResultPayload;
+      }
+    | { phase: 'GAME_OVER'; finished: GameFinishedPayload }
+  );
+
+export interface RoomClosedPayload {
+  pin: string;
+  /** HOST_LEFT: host 120 sn dönmedi · INACTIVE: oda 2 saat hareketsiz kaldı */
+  reason: 'HOST_LEFT' | 'INACTIVE';
+}
+
 export interface RoomErrorPayload {
   code:
     | 'INVALID_NICKNAME'
@@ -146,6 +196,7 @@ export interface RoomErrorPayload {
     | 'NICKNAME_TAKEN'
     | 'INVALID_ANSWER'
     | 'UNAUTHORIZED_HOST'
-    | 'SERVER_ERROR';
+    | 'SERVER_ERROR'
+    | 'INVALID_TOKEN';
   message: string;
 }
