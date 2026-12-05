@@ -9,7 +9,7 @@ from app.engine.game_manager import (
     RoomState,
     game_manager,
 )
-from app.engine.mock_quiz import get_quiz
+from app.engine.quiz_source import get_quiz
 
 
 def register_socket_events(sio: socketio.AsyncServer) -> None:
@@ -77,7 +77,14 @@ def register_socket_events(sio: socketio.AsyncServer) -> None:
     @sio.on("host:create_room")
     async def on_host_create_room(sid: str, data: dict) -> None:
         data = data or {}
-        quiz = get_quiz(data.get("quizId", ""))
+        try:
+            quiz = await get_quiz(data.get("quizId", ""))
+        except Exception as exc:  # veritabanına ulaşılamadı vb.
+            print(f"[db] quiz okunamadı: {exc}")
+            await emit_error(
+                sid, GameError("SERVER_ERROR", "Sunucuda beklenmeyen bir hata oluştu.")
+            )
+            return
         if quiz is None:
             await emit_error(sid, GameError("QUIZ_NOT_FOUND", "Quiz bulunamadı."))
             return
