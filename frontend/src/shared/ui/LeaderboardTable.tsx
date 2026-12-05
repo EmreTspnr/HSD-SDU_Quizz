@@ -16,7 +16,7 @@ export function LeaderboardTable({ players, highlightPlayerId }: LeaderboardTabl
           <div
             key={player.id}
             className={`flex items-center justify-between px-4 py-3 ${
-              isHighlighted ? 'bg-indigo-600/20' : ''
+              isHighlighted ? 'bg-hsd/15' : ''
             }`}
           >
             <div className="flex items-center gap-3">
@@ -30,7 +30,7 @@ export function LeaderboardTable({ players, highlightPlayerId }: LeaderboardTabl
                 </span>
               )}
             </div>
-            <span className="font-bold text-indigo-300">{player.score} puan</span>
+            <span className="font-bold text-hsd-bright">{player.score} puan</span>
           </div>
         );
       })}

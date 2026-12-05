@@ -78,7 +78,9 @@ export function HostPodiumScreen() {
           Final Podyumu
         </h1>
         {quizTitle && (
-          <p className="mt-3 text-lg font-semibold text-slate-400">{quizTitle}</p>
+          <p className="mt-3 text-lg font-semibold text-slate-400 [overflow-wrap:anywhere]">
+            {quizTitle}
+          </p>
         )}
       </div>
 
@@ -160,7 +162,8 @@ export function HostPodiumScreen() {
 
         <Link
           to="/builder"
-          className="inline-flex h-13 items-center rounded-xl border-2 border-slate-700 bg-slate-900 px-6 text-base font-bold text-slate-100 transition-colors hover:border-slate-500"
+          onClick={resetHostedGame}
+          className="inline-flex h-13 items-center rounded-xl border-2 border-slate-700 bg-slate-900 px-6 text-base font-bold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-100"
         >
           Quizlere Dön
         </Link>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { JoinForm } from '../components/JoinForm';
 import { WaitingScreen } from '../components/WaitingScreen';
@@ -7,14 +8,19 @@ import { ResultScreen } from '../components/ResultScreen';
 import { FinalScreen } from '../components/FinalScreen';
 import { DevTestRoom } from '../components/DevTestRoom';
 
-/** Logo dosyası gelene kadar yer tutucu */
+/** Resmi HSD logosu ve Quizz başlık kilidi */
 function HsdWordmark() {
   return (
-    <p className="flex items-center gap-2 text-base font-bold text-slate-200">
-      <span className="rounded-md bg-hsd px-1.5 py-0.5 text-sm font-black tracking-tight text-white">
-        HSD
-      </span>
-      Quizz
+    <p className="flex items-center gap-3 text-base font-bold text-slate-200">
+      <img
+        src={hsdLogoWhite}
+        alt="HSD - Huawei Student Developers"
+        width={1024}
+        height={296}
+        className="h-7 w-auto shrink-0"
+      />
+      <span className="h-5 w-px bg-slate-700" aria-hidden="true" />
+      <span className="tracking-tight text-slate-100">Quizz</span>
     </p>
   );
 }

@@ -19,9 +19,15 @@ export function HostLobbyScreen() {
 
   const [copied, setCopied] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const copyTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     headingRef.current?.focus();
+    return () => {
+      if (copyTimeoutRef.current !== null) {
+        window.clearTimeout(copyTimeoutRef.current);
+      }
+    };
   }, []);
 
   if (!pin) return null;
@@ -29,12 +35,43 @@ export function HostLobbyScreen() {
   const playUrl = `${window.location.origin}/play`;
 
   const handleCopyPin = async () => {
+    let didCopy = false;
     try {
-      await navigator.clipboard.writeText(pin);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(pin);
+        didCopy = true;
+      }
     } catch {
-      // Kopyalama izin verilmezse sessizce geç
+      didCopy = false;
+    }
+
+    if (!didCopy) {
+      const textarea = document.createElement('textarea');
+      textarea.value = pin;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.top = '-9999px';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        didCopy = document.execCommand('copy');
+      } catch {
+        didCopy = false;
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    if (didCopy) {
+      setCopied(true);
+      if (copyTimeoutRef.current !== null) {
+        window.clearTimeout(copyTimeoutRef.current);
+      }
+      copyTimeoutRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimeoutRef.current = null;
+      }, 1800);
     }
   };
 
@@ -42,11 +79,11 @@ export function HostLobbyScreen() {
     <section aria-labelledby="host-lobby-heading" className="mx-auto w-full max-w-5xl">
       {/* Üst Hero: Projeksiyon PIN + Başlat kontrolü */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-stretch">
-        <div className="flex flex-col justify-between rounded-2xl bg-hsd px-6 py-8 text-white shadow-[0_22px_50px_-18px_rgb(199_0_11/0.6)] sm:px-9 sm:py-10">
+        <div className="flex flex-col justify-between rounded-2xl bg-hsd px-5 py-7 text-white shadow-[0_22px_50px_-18px_rgb(199_0_11/0.6)] sm:px-9 sm:py-10">
           <div>
             <p className="text-base font-semibold text-white/85 sm:text-lg">
               Katılmak için{' '}
-              <span className="font-black text-white underline decoration-white/50 underline-offset-4">
+              <span className="font-black text-white underline decoration-white/50 underline-offset-4 [overflow-wrap:anywhere]">
                 {playUrl}
               </span>{' '}
               adresine gir ve PIN&apos;i yaz:
@@ -57,7 +94,7 @@ export function HostLobbyScreen() {
                 id="host-lobby-heading"
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-[clamp(3.25rem,8vw,5.5rem)] font-black leading-none tracking-[0.04em] tabular-nums text-white outline-none"
+                className="text-[clamp(2.5rem,8vw,5.5rem)] font-black leading-none tracking-[0.04em] tabular-nums text-white outline-none"
               >
                 {formatPin(pin)}
               </h1>
@@ -144,7 +181,7 @@ export function HostLobbyScreen() {
             <button
               type="button"
               onClick={resetHostedGame}
-              className="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-xl border border-slate-800 bg-slate-950/60 text-sm font-semibold text-slate-300 transition-colors hover:border-slate-600 hover:text-slate-100"
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-xl border border-slate-800 bg-slate-950/60 text-sm font-semibold text-slate-300 transition-colors hover:border-slate-600 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-100"
             >
               Odayı Kapat
             </button>

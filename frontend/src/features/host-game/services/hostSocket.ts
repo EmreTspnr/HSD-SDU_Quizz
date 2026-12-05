@@ -136,3 +136,12 @@ export function resetHostedGame(): void {
   settlePending();
   store().reset();
 }
+
+// Vite HMR bu modülü yeniden yüklediğinde eski dinleyicileri sök, çift kayıt olmasın
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    unsubscribers.forEach((off) => off());
+    unsubscribers = [];
+    settlePending();
+  });
+}

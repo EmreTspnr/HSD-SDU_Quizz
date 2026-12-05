@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  Check,
   Loader2,
   Play,
   Plus,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
@@ -19,6 +19,7 @@ interface HostSetupScreenProps {
 
 export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
   const isBusy = useHostStore((state) => state.isBusy);
+  const setHostError = useHostStore((state) => state.setError);
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -31,13 +32,13 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
       const data = await quizApi.list();
       setQuizzes(data);
       setSelectedQuizId((current) => {
-        if (current && data.some((q) => q.id === current)) return current;
         if (initialQuizId && data.some((q) => q.id === initialQuizId)) return initialQuizId;
-        return data[0]?.id ?? current;
+        if (current && data.some((q) => q.id === current && q.questionCount > 0)) return current;
+        return data.find((q) => q.questionCount > 0)?.id ?? data[0]?.id ?? '';
       });
     } catch {
       setLoadError(
-        'Kayıtlı quiz listesi alınamadı. Backend REST API çalışmıyorsa aşağıdaki demo quiz ile test edebilirsin.',
+        'Kayıtlı quiz listesi alınamadı. Backend REST API bağlantısını kontrol edip tekrar dene.',
       );
     } finally {
       setLoading(false);
@@ -47,6 +48,20 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
   useEffect(() => {
     void fetchQuizzes();
   }, [fetchQuizzes]);
+
+  const handleRetryOrRefresh = () => {
+    setHostError(null);
+    void fetchQuizzes();
+  };
+
+  const handleSelectQuiz = (quiz: QuizSummary) => {
+    if (quiz.questionCount === 0) return;
+    setHostError(null);
+    setSelectedQuizId(quiz.id);
+  };
+
+  const selectedQuiz = quizzes.find((q) => q.id === selectedQuizId) ?? null;
+  const canStart = Boolean(!isBusy && selectedQuiz && selectedQuiz.questionCount > 0);
 
   return (
     <section aria-labelledby="host-setup-heading" className="mx-auto w-full max-w-4xl">
@@ -63,12 +78,12 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => void fetchQuizzes()}
+            onClick={handleRetryOrRefresh}
             disabled={loading}
-            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3.5 text-sm font-semibold text-slate-200 transition-colors hover:border-slate-600 disabled:opacity-50"
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3.5 text-sm font-semibold text-slate-200 transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
               className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`}
@@ -79,7 +94,7 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
 
           <Link
             to="/builder"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 text-sm font-semibold text-slate-100 transition-colors hover:border-slate-500"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 text-sm font-semibold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-100"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Yeni Quiz Yaz
@@ -90,10 +105,21 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
       {loadError && (
         <div
           role="alert"
-          className="mt-6 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-950/25 p-4"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-950/25 p-4"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
-          <p className="text-sm text-slate-200">{loadError}</p>
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
+            <p className="text-sm text-slate-200">{loadError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleRetryOrRefresh}
+            disabled={loading}
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
+            Tekrar Dene
+          </button>
         </div>
       )}
 
@@ -109,17 +135,21 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
         ) : quizzes.length > 0 ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {quizzes.map((quiz) => {
-              const isSelected = selectedQuizId === quiz.id;
+              const hasQuestions = quiz.questionCount > 0;
+              const isSelected = selectedQuizId === quiz.id && hasQuestions;
               return (
                 <button
                   key={quiz.id}
                   type="button"
-                  onClick={() => setSelectedQuizId(quiz.id)}
+                  disabled={!hasQuestions}
+                  onClick={() => handleSelectQuiz(quiz)}
                   aria-pressed={isSelected}
-                  className={`flex cursor-pointer flex-col justify-between rounded-2xl border-2 p-5 text-left transition-colors ${
-                    isSelected
-                      ? 'border-hsd-bright bg-hsd/15'
-                      : 'border-slate-800 bg-slate-900/70 hover:border-slate-600'
+                  className={`flex flex-col justify-between rounded-2xl border-2 p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hsd-bright ${
+                    !hasQuestions
+                      ? 'cursor-not-allowed border-slate-800/80 bg-slate-900/40 opacity-70'
+                      : isSelected
+                        ? 'cursor-pointer border-hsd-bright bg-hsd/15'
+                        : 'cursor-pointer border-slate-800 bg-slate-900/70 hover:border-slate-600'
                   }`}
                 >
                   <div>
@@ -127,13 +157,27 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
                       <span className="text-lg font-bold text-slate-50 [overflow-wrap:anywhere]">
                         {quiz.title}
                       </span>
-                      <span className="shrink-0 rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-200">
-                        {quiz.questionCount} soru
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {isSelected && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-hsd px-2.5 py-0.5 text-xs font-bold text-white">
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            Seçili
+                          </span>
+                        )}
+                        <span className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-200">
+                          {quiz.questionCount} soru
+                        </span>
+                      </div>
                     </div>
                     {quiz.description && (
-                      <p className="mt-1.5 line-clamp-2 text-sm text-slate-400">
+                      <p className="mt-1.5 line-clamp-2 text-sm text-slate-400 [overflow-wrap:anywhere]">
                         {quiz.description}
+                      </p>
+                    )}
+                    {!hasQuestions && (
+                      <p className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Bu quizde henüz soru yok
                       </p>
                     )}
                   </div>
@@ -141,27 +185,37 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
               );
             })}
           </div>
-        ) : (
-          <div className="mt-3 rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-5 py-8 text-center">
-            <p className="text-sm text-slate-300">
-              Veritabanında henüz quiz bulunamadı.{' '}
-              <Link to="/builder" className="font-bold text-hsd-bright underline underline-offset-4">
-                Quiz Oluşturucu
-              </Link>{' '}
-              ile yeni quiz ekleyebilir veya aşağıdaki demo quizi açabilirsin.
+        ) : !loadError ? (
+          <div className="mt-3 flex flex-col items-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-5 py-10 text-center">
+            <p className="text-base font-semibold text-slate-200">
+              Henüz kayıtlı quiz yok.
             </p>
+            <p className="mt-1 text-sm text-slate-400">
+              Yarışma odası açmak için önce sorularıyla birlikte bir quiz oluştur.
+            </p>
+            <Link
+              to="/builder"
+              className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-hsd px-5 text-sm font-bold text-white transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              İlk Quizi Oluştur
+            </Link>
           </div>
-        )}
+        ) : null}
       </div>
 
-      {/* Aksiyon butonları */}
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        {selectedQuizId && (
+      {/* Birincil Aksiyon */}
+      {quizzes.length > 0 && (
+        <div className="mt-8 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            disabled={isBusy}
-            onClick={() => createHostRoom(selectedQuizId)}
-            className="inline-flex h-14 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-hsd px-7 text-lg font-black text-white shadow-[0_18px_40px_-16px_rgb(199_0_11/0.6)] transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={!canStart}
+            onClick={() => {
+              if (selectedQuiz && selectedQuiz.questionCount > 0) {
+                createHostRoom(selectedQuiz.id);
+              }
+            }}
+            className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-hsd px-7 text-lg font-black text-white shadow-[0_18px_40px_-16px_rgb(199_0_11/0.6)] transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500 disabled:shadow-none sm:w-auto"
           >
             {isBusy ? (
               <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
@@ -170,18 +224,14 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
             )}
             Seçili Quiz ile Oda Aç
           </button>
-        )}
 
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => createHostRoom('quiz_01')}
-          className="inline-flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-slate-700 bg-slate-900 px-6 text-base font-bold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Sparkles className="h-4 w-4 text-hsd-bright" aria-hidden="true" />
-          Demo Quiz ile Başlat (quiz_01)
-        </button>
-      </div>
+          {selectedQuiz && selectedQuiz.questionCount === 0 && (
+            <p className="text-sm font-medium text-amber-300">
+              Bu quizde henüz soru yok. Başlatmak için en az 1 soru eklemelisin.
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

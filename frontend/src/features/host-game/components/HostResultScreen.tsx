@@ -30,12 +30,12 @@ export function HostResultScreen() {
   const counts = question.options.map((opt) => result.optionCounts[opt.id] ?? 0);
   const maxCount = Math.max(1, ...counts);
   const totalAnswers = counts.reduce((sum, n) => sum + n, 0);
-  const topPlayers = [...result.leaderboard].sort((a, b) => b.score - a.score).slice(0, 6);
+  const topPlayers = result.leaderboard.slice(0, 6);
 
   return (
     <section aria-labelledby="host-result-heading" className="mx-auto w-full max-w-5xl">
       {/* Üst Başlık ve Sonraki Soru Butonu */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold tabular-nums text-slate-400">
             Soru {result.questionIndex + 1} / {totalQuestions} sonucu
@@ -44,7 +44,7 @@ export function HostResultScreen() {
             id="host-result-heading"
             ref={headingRef}
             tabIndex={-1}
-            className="mt-1.5 text-2xl font-black leading-tight tracking-[-0.02em] text-slate-50 text-balance outline-none sm:text-3xl"
+            className="mt-1.5 text-2xl font-black leading-tight tracking-[-0.02em] text-slate-50 text-balance [overflow-wrap:anywhere] outline-none sm:text-3xl"
           >
             {question.text}
           </h1>
@@ -54,7 +54,7 @@ export function HostResultScreen() {
           type="button"
           disabled={isBusy}
           onClick={goToNextQuestion}
-          className="inline-flex h-13 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl bg-hsd px-6 text-base font-black text-white shadow-[0_14px_30px_-14px_rgb(199_0_11/0.6)] transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright disabled:opacity-50"
+          className="inline-flex h-13 w-full shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-hsd px-6 text-base font-black text-white shadow-[0_14px_30px_-14px_rgb(199_0_11/0.6)] transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright disabled:opacity-50 sm:w-auto"
         >
           {isBusy ? (
             <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
@@ -88,15 +88,15 @@ export function HostResultScreen() {
       {/* Dağılım Grafiği + Liderlik Tablosu */}
       <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         {/* Şık Dağılım Grafiği */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/75 p-6">
-          <div className="flex items-center justify-between">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/75 p-4 sm:p-6">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-100">Cevap Dağılımı</h2>
             <span className="text-xs font-semibold tabular-nums text-slate-400">
               {totalAnswers} toplam cevap
             </span>
           </div>
 
-          <div className="mt-6 grid h-56 grid-cols-4 items-end gap-4 pt-6">
+          <div className="mt-6 grid h-56 grid-cols-4 items-end gap-3 pt-6 sm:gap-4">
             {question.options.map((opt) => {
               const count = result.optionCounts[opt.id] ?? 0;
               const isCorrect = opt.id === result.correctOptionId;
@@ -135,8 +135,10 @@ export function HostResultScreen() {
         </div>
 
         {/* Güncel Liderlik Tablosu */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-6">
-          <h2 className="text-base font-bold text-slate-100">Sıralama</h2>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4 sm:p-6">
+          <h2 className="text-base font-bold text-slate-100">
+            {result.leaderboard.length > 6 ? 'Sıralama (İlk 6)' : 'Sıralama'}
+          </h2>
 
           {topPlayers.length === 0 ? (
             <p className="mt-6 text-sm text-slate-400">Henüz puan alan oyuncu yok.</p>

@@ -94,9 +94,12 @@ export const useHostStore = create<HostGameState>((set) => ({
     })),
 
   setAnswerProgress: (payload) =>
-    set({
-      answeredCount: payload.answeredCount,
-      totalPlayers: payload.totalPlayers,
+    set((state) => {
+      if (state.phase !== 'QUESTION_ACTIVE') return state;
+      return {
+        answeredCount: payload.answeredCount,
+        totalPlayers: payload.totalPlayers,
+      };
     }),
 
   endQuestion: (payload) =>

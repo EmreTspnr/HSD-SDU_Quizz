@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { Loader2, SkipForward, Users } from 'lucide-react';
-import { OPTION_COLORS, TimerBar } from '@/shared/ui';
+import type { OptionId } from '@/shared/contracts';
+import { TimerBar } from '@/shared/ui';
 import { useHostStore } from '../store/useHostStore';
 import { endCurrentQuestion } from '../services/hostSocket';
+
+const PROJECTION_OPTION_COLORS: Record<OptionId, string> = {
+  A: 'bg-rose-600 border-rose-400/40 text-white',
+  B: 'bg-sky-600 border-sky-400/40 text-white',
+  C: 'bg-amber-500 border-amber-300/40 text-slate-950',
+  D: 'bg-emerald-600 border-emerald-400/40 text-white',
+};
 
 export function HostQuestionScreen() {
   const question = useHostStore((state) => state.currentQuestion);
@@ -60,7 +68,7 @@ export function HostQuestionScreen() {
         id="host-question-heading"
         ref={headingRef}
         tabIndex={-1}
-        className="mt-6 text-[clamp(1.85rem,3.8vw,3.25rem)] font-black leading-tight tracking-[-0.03em] text-slate-50 text-balance outline-none"
+        className="mt-6 text-[clamp(1.85rem,3.8vw,3.25rem)] font-black leading-tight tracking-[-0.03em] text-slate-50 text-balance [overflow-wrap:anywhere] outline-none"
       >
         {question.text}
       </h1>
@@ -75,7 +83,7 @@ export function HostQuestionScreen() {
         {question.options.map((option) => (
           <div
             key={option.id}
-            className={`flex min-h-28 items-center gap-5 rounded-2xl border p-6 shadow-md sm:min-h-32 ${OPTION_COLORS[option.id]}`}
+            className={`flex min-h-28 items-center gap-5 rounded-2xl border p-6 shadow-md sm:min-h-32 ${PROJECTION_OPTION_COLORS[option.id]}`}
           >
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-black/20 text-xl font-black">
               {option.id}

@@ -74,8 +74,24 @@ export function quizToDraft(quiz: Quiz): QuizDraft {
 }
 
 export function isQuestionValid(question: QuestionDraft): boolean {
-  if (!question.text.trim()) return false;
-  return OPTION_IDS.every((id) => question.options[id].trim().length > 0);
+  const text = question.text.trim();
+  if (!text || text.length > 500) return false;
+  if (
+    !Number.isFinite(question.durationSec) ||
+    question.durationSec < 5 ||
+    question.durationSec > 120
+  ) {
+    return false;
+  }
+  if (!Number.isFinite(question.points) || question.points < 0 || question.points > 10000) {
+    return false;
+  }
+  if (!OPTION_IDS.includes(question.correctOptionId)) return false;
+
+  return OPTION_IDS.every((id) => {
+    const optText = question.options[id].trim();
+    return optText.length >= 1 && optText.length <= 200;
+  });
 }
 
 export function validateQuizDraft(draft: QuizDraft): string | null {
@@ -90,11 +106,21 @@ export function validateQuizDraft(draft: QuizDraft): string | null {
 
   for (let i = 0; i < draft.questions.length; i += 1) {
     const q = draft.questions[i];
-    if (!q.text.trim()) {
+    const qText = q.text.trim();
+    if (!qText) {
       return `${i + 1}. sorunun metni boş bırakılamaz.`;
     }
-    if (q.text.trim().length > 500) {
+    if (qText.length > 500) {
       return `${i + 1}. soru en fazla 500 karakter olabilir.`;
+    }
+    if (!Number.isFinite(q.durationSec) || q.durationSec < 5 || q.durationSec > 120) {
+      return `${i + 1}. sorunun süresi 5 ile 120 saniye arasında olmalıdır.`;
+    }
+    if (!Number.isFinite(q.points) || q.points < 0 || q.points > 10000) {
+      return `${i + 1}. sorunun puanı 0 ile 10000 arasında olmalıdır.`;
+    }
+    if (!OPTION_IDS.includes(q.correctOptionId)) {
+      return `${i + 1}. soru için geçerli bir doğru cevap (A-D) seçilmelidir.`;
     }
     for (const id of OPTION_IDS) {
       const optText = q.options[id].trim();

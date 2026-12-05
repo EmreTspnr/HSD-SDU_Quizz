@@ -142,6 +142,6 @@ export interface RoomErrorPayload {
     | 'NICKNAME_TAKEN'
     | 'INVALID_ANSWER'
     | 'UNAUTHORIZED_HOST'
-    | 'UNKNOWN_ERROR';
+    | 'SERVER_ERROR';
   message: string;
 }

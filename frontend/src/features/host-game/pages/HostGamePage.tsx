@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, PenSquare, X } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
+import { resetHostedGame } from '../services/hostSocket';
 import { useHostStore } from '../store/useHostStore';
 import { HostSetupScreen } from '../components/HostSetupScreen';
 import { HostLobbyScreen } from '../components/HostLobbyScreen';
@@ -21,14 +23,39 @@ export function HostGamePage() {
   const error = useHostStore((state) => state.error);
   const setError = useHostStore((state) => state.setError);
   const questionIndex = useHostStore((state) => state.currentQuestion?.questionIndex);
+  const prevQuizIdRef = useRef<string | null>(initialQuizId);
+
+  useEffect(() => {
+    if (useHostStore.getState().phase === 'GAME_OVER') {
+      resetHostedGame();
+    }
+
+    return () => {
+      const state = useHostStore.getState();
+      if (state.phase === 'IDLE' && state.error) {
+        state.setError(null);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      initialQuizId &&
+      initialQuizId !== prevQuizIdRef.current &&
+      useHostStore.getState().phase === 'GAME_OVER'
+    ) {
+      resetHostedGame();
+    }
+    prevQuizIdRef.current = initialQuizId;
+  }, [initialQuizId]);
 
   return (
     <div className="min-h-dvh bg-slate-950 text-slate-100 caret-hsd-bright selection:bg-hsd/60 selection:text-white">
       <header className="border-b border-slate-800/80 bg-slate-950/90">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-4 sm:px-5">
           <Link
             to="/"
-            className="flex items-center gap-3 text-base font-bold text-slate-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-100"
+            className="flex shrink-0 items-center gap-2.5 text-base font-bold text-slate-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-100 sm:gap-3"
           >
             <img
               src={hsdLogoWhite}
@@ -51,7 +78,7 @@ export function HostGamePage() {
             {phase === 'IDLE' && (
               <Link
                 to="/builder"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-slate-600"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-100"
               >
                 <PenSquare className="h-3.5 w-3.5 text-hsd-bright" aria-hidden="true" />
                 Quiz Oluşturucu
@@ -61,7 +88,7 @@ export function HostGamePage() {
         </div>
       </header>
 
-      <main className="px-5 py-8 sm:py-10">
+      <main className="px-4 py-8 sm:px-5 sm:py-10">
         {error && (
           <div
             role="alert"
