@@ -46,31 +46,88 @@ export function createEmptyQuizDraft(): QuizDraft {
   };
 }
 
-export function quizToDraft(quiz: Quiz): QuizDraft {
-  return {
-    id: quiz.id,
-    title: quiz.title,
-    description: quiz.description,
-    questions:
-      quiz.questions.length > 0
-        ? quiz.questions.map((q, index) => {
-            const optionMap: Record<OptionId, string> = { A: '', B: '', C: '', D: '' };
-            for (const opt of q.options) {
-              if (opt.id in optionMap) {
-                optionMap[opt.id] = opt.text;
+export interface QuizDraftLoadResult {
+  draft: QuizDraft;
+  hasUnsupportedOptions: boolean;
+  unsupportedOptionWarning?: string;
+}
+
+export function quizToDraftWithMeta(quiz: Quiz): QuizDraftLoadResult {
+  const unsupportedReasons: string[] = [];
+
+  const questions: QuestionDraft[] =
+    quiz.questions.length > 0
+      ? quiz.questions.map((q, index) => {
+          const questionNo = index + 1;
+          const optionMap: Record<OptionId, string> = { A: '', B: '', C: '', D: '' };
+          const seenStandardIds = new Set<OptionId>();
+          const nonStandardIds: string[] = [];
+
+          for (const opt of q.options) {
+            if ((OPTION_IDS as readonly string[]).includes(opt.id)) {
+              const stdId = opt.id as OptionId;
+              if (seenStandardIds.has(stdId)) {
+                nonStandardIds.push(opt.id);
+              } else {
+                seenStandardIds.add(stdId);
+                optionMap[stdId] = opt.text;
               }
+            } else {
+              nonStandardIds.push(opt.id);
             }
-            return {
-              localKey: q.id || `loaded_${index}`,
-              text: q.text,
-              durationSec: q.durationSec,
-              points: q.points,
-              options: optionMap,
-              correctOptionId: q.correctOptionId,
-            };
-          })
-        : [createEmptyQuestion()],
+          }
+
+          if (q.options.length !== OPTION_IDS.length) {
+            unsupportedReasons.push(
+              `${questionNo}. soruda ${q.options.length} şık var (editör yalnızca 4 şıklı A-D yapısını destekler)`,
+            );
+          }
+
+          if (nonStandardIds.length > 0) {
+            unsupportedReasons.push(
+              `${questionNo}. soruda A-D dışında veya tekrarlanan şık kimliği bulunuyor (${nonStandardIds.join(', ')})`,
+            );
+          }
+
+          const hasValidCorrectId = (OPTION_IDS as readonly string[]).includes(
+            q.correctOptionId,
+          );
+          if (!hasValidCorrectId) {
+            unsupportedReasons.push(
+              `${questionNo}. sorunun doğru şıkkı (${q.correctOptionId}) A-D aralığının dışında`,
+            );
+          }
+
+          return {
+            localKey: q.id || `loaded_${index}`,
+            text: q.text,
+            durationSec: q.durationSec,
+            points: q.points,
+            options: optionMap,
+            correctOptionId: q.correctOptionId,
+          };
+        })
+      : [createEmptyQuestion()];
+
+  const hasUnsupportedOptions = unsupportedReasons.length > 0;
+  const unsupportedOptionWarning = hasUnsupportedOptions
+    ? `Bu quiz editörün desteklemediği şık yapısı içeriyor (${unsupportedReasons.join('; ')}). Veri kaybını önlemek için bu quiz üzerinden Kaydet / Güncelleme engellendi; ancak listeden doğrudan Host olarak başlatabilirsin.`
+    : undefined;
+
+  return {
+    draft: {
+      id: quiz.id,
+      title: quiz.title,
+      description: quiz.description,
+      questions,
+    },
+    hasUnsupportedOptions,
+    unsupportedOptionWarning,
   };
+}
+
+export function quizToDraft(quiz: Quiz): QuizDraft {
+  return quizToDraftWithMeta(quiz).draft;
 }
 
 export function isQuestionValid(question: QuestionDraft): boolean {

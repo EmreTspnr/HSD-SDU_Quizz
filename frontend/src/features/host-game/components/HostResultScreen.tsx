@@ -1,14 +1,26 @@
 import { useEffect, useRef } from 'react';
 import { ArrowRight, Check, Flame, Loader2, Trophy } from 'lucide-react';
-import type { OptionId } from '@/shared/contracts';
 import { useHostStore } from '../store/useHostStore';
 import { goToNextQuestion } from '../services/hostSocket';
 
-const BAR_COLORS: Record<OptionId, { fill: string; badge: string }> = {
+const BAR_COLORS: Record<string, { fill: string; badge: string }> = {
   A: { fill: 'bg-rose-600', badge: 'bg-rose-600 text-white' },
   B: { fill: 'bg-sky-600', badge: 'bg-sky-600 text-white' },
   C: { fill: 'bg-amber-500', badge: 'bg-amber-500 text-slate-950' },
   D: { fill: 'bg-emerald-600', badge: 'bg-emerald-600 text-white' },
+  E: { fill: 'bg-violet-600', badge: 'bg-violet-600 text-white' },
+  F: { fill: 'bg-teal-600', badge: 'bg-teal-600 text-white' },
+};
+
+const DEFAULT_BAR_COLOR = { fill: 'bg-slate-600', badge: 'bg-slate-700 text-white' };
+
+const GRID_COLS_BY_COUNT: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+  6: 'grid-cols-6',
 };
 
 export function HostResultScreen() {
@@ -31,6 +43,7 @@ export function HostResultScreen() {
   const maxCount = Math.max(1, ...counts);
   const totalAnswers = counts.reduce((sum, n) => sum + n, 0);
   const topPlayers = result.leaderboard.slice(0, 6);
+  const gridColsClass = GRID_COLS_BY_COUNT[question.options.length];
 
   return (
     <section aria-labelledby="host-result-heading" className="mx-auto w-full max-w-5xl">
@@ -96,12 +109,21 @@ export function HostResultScreen() {
             </span>
           </div>
 
-          <div className="mt-6 grid h-56 grid-cols-4 items-end gap-3 pt-6 sm:gap-4">
+          <div
+            className={`mt-6 grid h-56 items-end gap-3 pt-6 sm:gap-4 ${gridColsClass ?? ''}`}
+            style={
+              gridColsClass
+                ? undefined
+                : {
+                    gridTemplateColumns: `repeat(${Math.max(1, question.options.length)}, minmax(0, 1fr))`,
+                  }
+            }
+          >
             {question.options.map((opt) => {
               const count = result.optionCounts[opt.id] ?? 0;
               const isCorrect = opt.id === result.correctOptionId;
               const heightPct = count === 0 ? 6 : Math.max(14, Math.round((count / maxCount) * 100));
-              const colors = BAR_COLORS[opt.id];
+              const colors = BAR_COLORS[opt.id] ?? DEFAULT_BAR_COLOR;
 
               return (
                 <div key={opt.id} className="flex h-full flex-col items-center justify-end gap-2">

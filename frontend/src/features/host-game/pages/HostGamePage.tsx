@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, PenSquare, X } from 'lucide-react';
+import { AlertCircle, PenSquare, RotateCcw, X } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { resetHostedGame } from '../services/hostSocket';
 import { useHostStore } from '../store/useHostStore';
@@ -92,18 +92,34 @@ export function HostGamePage() {
         {error && (
           <div
             role="alert"
-            className="mx-auto mb-6 flex max-w-5xl items-start gap-3 rounded-xl border border-hsd-bright/60 bg-hsd-deep/30 p-4"
+            className="mx-auto mb-6 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-xl border border-hsd-bright/60 bg-hsd-deep/30 p-4"
           >
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-hsd-bright" aria-hidden="true" />
-            <p className="min-w-0 flex-1 text-sm font-semibold text-slate-50">{error}</p>
-            <button
-              type="button"
-              aria-label="Hata mesajını kapat"
-              onClick={() => setError(null)}
-              className="shrink-0 cursor-pointer rounded-md p-1 text-slate-300 hover:bg-black/20 hover:text-white"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-hsd-bright" aria-hidden="true" />
+              <p className="min-w-0 flex-1 text-sm font-semibold text-slate-50 [overflow-wrap:anywhere]">
+                {error}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {phase !== 'IDLE' && (
+                <button
+                  type="button"
+                  onClick={resetHostedGame}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-hsd-bright/50 bg-hsd/25 px-3 text-xs font-bold text-white transition-colors hover:bg-hsd/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Odayı Kapat
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Hata mesajını kapat"
+                onClick={() => setError(null)}
+                className="shrink-0 cursor-pointer rounded-md p-1 text-slate-300 hover:bg-black/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         )}
 

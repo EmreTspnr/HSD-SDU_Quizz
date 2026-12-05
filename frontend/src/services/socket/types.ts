@@ -38,6 +38,8 @@ export interface ClientToServerEvents {
   [SOCKET_EVENTS.PLAYER_SUBMIT_ANSWER]: (payload: PlayerSubmitAnswerPayload) => void;
 }
 
+export type SocketLifecycleEvent = 'connect' | 'disconnect' | 'connect_error';
+
 /**
  * Gerçek Socket.IO istemcisi ile Mock istemcinin paylaştığı ortak arayüz.
  * UI ve Store katmanı yalnızca bu arayüzü tanır; sunucu adresi değiştiğinde
@@ -54,5 +56,9 @@ export interface IGameSocket {
   on<E extends keyof ServerToClientEvents>(
     event: E,
     handler: ServerToClientEvents[E],
+  ): () => void;
+  onLifecycle(
+    event: SocketLifecycleEvent,
+    handler: (detail?: unknown) => void,
   ): () => void;
 }

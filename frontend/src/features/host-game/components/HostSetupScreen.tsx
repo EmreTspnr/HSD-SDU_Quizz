@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -8,6 +8,7 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
 import { createHostRoom } from '../services/hostSocket';
@@ -24,6 +25,7 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedQuizId, setSelectedQuizId] = useState<string>(initialQuizId ?? '');
+  const appliedInitialQuizIdRef = useRef<string | null>(null);
 
   const fetchQuizzes = useCallback(async () => {
     setLoading(true);
@@ -32,13 +34,25 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
       const data = await quizApi.list();
       setQuizzes(data);
       setSelectedQuizId((current) => {
-        if (initialQuizId && data.some((q) => q.id === initialQuizId)) return initialQuizId;
-        if (current && data.some((q) => q.id === current && q.questionCount > 0)) return current;
+        if (
+          initialQuizId &&
+          appliedInitialQuizIdRef.current !== initialQuizId &&
+          data.some((q) => q.id === initialQuizId)
+        ) {
+          appliedInitialQuizIdRef.current = initialQuizId;
+          return initialQuizId;
+        }
+        if (current && data.some((q) => q.id === current && q.questionCount > 0)) {
+          return current;
+        }
         return data.find((q) => q.questionCount > 0)?.id ?? data[0]?.id ?? '';
       });
-    } catch {
+    } catch (err) {
       setLoadError(
-        'Kayıtlı quiz listesi alınamadı. Backend REST API bağlantısını kontrol edip tekrar dene.',
+        extractApiErrorMessage(
+          err,
+          'Kayıtlı quiz listesi alınamadı. Backend REST API bağlantısını kontrol edip tekrar dene.',
+        ),
       );
     } finally {
       setLoading(false);

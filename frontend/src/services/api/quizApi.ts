@@ -1,4 +1,4 @@
-import type { Quiz, QuizCreateInput, QuizSummary } from '@/shared/contracts';
+import type { HealthResponse, Quiz, QuizCreateInput, QuizSummary } from '@/shared/contracts';
 import { USE_MOCK, httpClient } from './httpClient';
 
 const INITIAL_MOCK_QUIZZES: Quiz[] = [
@@ -98,6 +98,14 @@ function buildQuestions(questions: QuizCreateInput['questions']): Quiz['question
  * Sözleşme: docs/contract.md -> Bölüm 3
  */
 export const quizApi = {
+  async health(): Promise<HealthResponse> {
+    if (USE_MOCK) {
+      return { status: 'ok' };
+    }
+    const { data } = await httpClient.get<HealthResponse>('/health');
+    return data;
+  },
+
   async list(): Promise<QuizSummary[]> {
     if (USE_MOCK) {
       return mockStore.map(toSummary);

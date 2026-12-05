@@ -38,10 +38,14 @@ export interface QuizSummary {
   questionCount: number;
 }
 
+export interface HealthResponse {
+  status: string;
+}
+
 export interface QuizCreateInput {
   title: string;
   description: string;
-  questions: Omit<QuizQuestion, 'id'>[];
+  questions: Array<Omit<QuizQuestion, 'id'> & { id?: string }>;
 }
 
 export interface Player {
@@ -116,7 +120,7 @@ export interface PlayerAnswerAckPayload {
 export interface QuestionEndedPayload {
   questionIndex: number;
   correctOptionId: OptionId;
-  optionCounts: Record<OptionId, number>;
+  optionCounts: Record<string, number>;
   leaderboard: Player[];
 }
 

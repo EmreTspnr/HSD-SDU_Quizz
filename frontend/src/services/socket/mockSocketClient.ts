@@ -2,9 +2,11 @@ import type {
   ClientToServerEvents,
   IGameSocket,
   ServerToClientEvents,
+  SocketLifecycleEvent,
 } from './types';
 
 type AnyHandler = (payload: unknown) => void;
+type LifecycleHandler = (detail?: unknown) => void;
 
 /**
  * [FE 2] Backend hazır değilken (VITE_USE_MOCK=true) sahte event test etmek için iskelet.
@@ -13,13 +15,20 @@ type AnyHandler = (payload: unknown) => void;
 export class MockGameSocketClient implements IGameSocket {
   private connected = false;
   private listeners = new Map<string, Set<AnyHandler>>();
+  private lifecycleListeners = new Map<SocketLifecycleEvent, Set<LifecycleHandler>>();
 
   connect(): void {
+    if (this.connected) return;
     this.connected = true;
+    this.lifecycleListeners.get('connect')?.forEach((handler) => handler());
   }
 
   disconnect(): void {
+    if (!this.connected) return;
     this.connected = false;
+    this.lifecycleListeners
+      .get('disconnect')
+      ?.forEach((handler) => handler('io client disconnect'));
   }
 
   isConnected(): boolean {
@@ -35,6 +44,19 @@ export class MockGameSocketClient implements IGameSocket {
     this.listeners.get(key)!.add(handler as AnyHandler);
     return () => {
       this.listeners.get(key)?.delete(handler as AnyHandler);
+    };
+  }
+
+  onLifecycle(
+    event: SocketLifecycleEvent,
+    handler: LifecycleHandler,
+  ): () => void {
+    if (!this.lifecycleListeners.has(event)) {
+      this.lifecycleListeners.set(event, new Set());
+    }
+    this.lifecycleListeners.get(event)!.add(handler);
+    return () => {
+      this.lifecycleListeners.get(event)?.delete(handler);
     };
   }
 

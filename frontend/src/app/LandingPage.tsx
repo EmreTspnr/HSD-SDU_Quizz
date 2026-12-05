@@ -1,8 +1,67 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, PenSquare, Smartphone, Tv } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
+import { USE_MOCK } from '@/services/api/httpClient';
+import { quizApi } from '@/services/api/quizApi';
+
+type ServerHealthState = 'mock' | 'checking' | 'ready' | 'unavailable';
 
 export function LandingPage() {
+  const [serverHealth, setServerHealth] = useState<ServerHealthState>(
+    USE_MOCK ? 'mock' : 'checking',
+  );
+
+  useEffect(() => {
+    if (USE_MOCK) {
+      setServerHealth('mock');
+      return;
+    }
+
+    let cancelled = false;
+    setServerHealth('checking');
+
+    quizApi
+      .health()
+      .then((res) => {
+        if (!cancelled) {
+          setServerHealth(res.status === 'ok' ? 'ready' : 'unavailable');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setServerHealth('unavailable');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const healthMeta = {
+    ready: {
+      label: 'Sunucu hazır',
+      dot: 'bg-emerald-400',
+      pill: 'border-emerald-500/30 bg-emerald-950/40 text-emerald-200',
+    },
+    unavailable: {
+      label: 'Sunucuya ulaşılamıyor',
+      dot: 'bg-amber-400',
+      pill: 'border-amber-500/35 bg-amber-950/40 text-amber-200',
+    },
+    mock: {
+      label: 'Mock mod',
+      dot: 'bg-sky-400',
+      pill: 'border-sky-500/30 bg-sky-950/40 text-sky-200',
+    },
+    checking: {
+      label: 'Sunucu kontrol ediliyor',
+      dot: 'bg-slate-400 motion-safe:animate-pulse',
+      pill: 'border-slate-700 bg-slate-900 text-slate-300',
+    },
+  }[serverHealth];
+
   return (
     <div className="min-h-dvh bg-slate-950 text-slate-100 caret-hsd-bright selection:bg-hsd/60 selection:text-white">
       <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center px-5 py-8 sm:py-12">
@@ -111,7 +170,17 @@ export function LandingPage() {
 
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-5 text-sm text-slate-400">
           <p>Huawei Student Developers Süleyman Demirel Üniversitesi</p>
-          <p>Canlı Çok Oyunculu Bilgi Yarışması</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              role="status"
+              aria-live="polite"
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${healthMeta.pill}`}
+            >
+              <span className={`h-2 w-2 rounded-full ${healthMeta.dot}`} aria-hidden="true" />
+              {healthMeta.label}
+            </span>
+            <p>Canlı Çok Oyunculu Bilgi Yarışması</p>
+          </div>
         </footer>
       </main>
     </div>

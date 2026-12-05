@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AxiosError } from 'axios';
-import { Tv } from 'lucide-react';
+import { AlertTriangle, Tv } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
+import { extractApiErrorMessage } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
 import { QuizListView } from '../components/QuizListView';
@@ -10,34 +10,10 @@ import { QuestionEditor } from '../components/QuestionEditor';
 import {
   createEmptyQuizDraft,
   draftToCreateInput,
-  quizToDraft,
+  quizToDraftWithMeta,
   validateQuizDraft,
   type QuizDraft,
 } from '../types/builderTypes';
-
-function extractApiError(err: unknown, fallback: string): string {
-  if (err instanceof AxiosError) {
-    const data = err.response?.data as { detail?: unknown; message?: unknown } | undefined;
-    if (typeof data?.detail === 'string' && data.detail.trim()) {
-      return data.detail;
-    }
-    if (Array.isArray(data?.detail) && data.detail.length > 0) {
-      const first = data.detail[0] as { msg?: unknown; message?: unknown } | string | undefined;
-      if (typeof first === 'string' && first.trim()) return first;
-      if (first && typeof first === 'object') {
-        if (typeof first.msg === 'string' && first.msg.trim()) return first.msg;
-        if (typeof first.message === 'string' && first.message.trim()) return first.message;
-      }
-    }
-    if (typeof data?.message === 'string' && data.message.trim()) {
-      return data.message;
-    }
-    if (!err.response) {
-      return 'Backend sunucusuna ulaşılamadı. Sunucunun çalıştığından ve VITE_API_URL ayarından emin ol.';
-    }
-  }
-  return fallback;
-}
 
 /**
  * [FE 1] Quiz & Soru Oluşturma / Yönetme Ekranı (/builder)
@@ -57,6 +33,8 @@ export function QuizBuilderPage() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [savingAction, setSavingAction] = useState<'save' | 'launch' | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
+  const [hasUnsupportedOptions, setHasUnsupportedOptions] = useState(false);
+  const [unsupportedOptionWarning, setUnsupportedOptionWarning] = useState<string | null>(null);
 
   const fetchQuizzes = useCallback(async () => {
     setLoadingList(true);
@@ -66,7 +44,7 @@ export function QuizBuilderPage() {
       setQuizzes(data);
     } catch (err) {
       setListErrorTitle('Quiz listesi yüklenemedi');
-      setListError(extractApiError(err, 'Quiz listesi alınırken bir hata oluştu.'));
+      setListError(extractApiErrorMessage(err, 'Quiz listesi alınırken bir hata oluştu.'));
     } finally {
       setLoadingList(false);
     }
@@ -80,6 +58,8 @@ export function QuizBuilderPage() {
     setDraft(createEmptyQuizDraft());
     setSelectedIndex(0);
     setEditorError(null);
+    setHasUnsupportedOptions(false);
+    setUnsupportedOptionWarning(null);
     setMode('editor');
   };
 
@@ -89,13 +69,16 @@ export function QuizBuilderPage() {
     setLoadingQuizId(quizId);
     try {
       const fullQuiz = await quizApi.getById(quizId);
-      setDraft(quizToDraft(fullQuiz));
+      const loaded = quizToDraftWithMeta(fullQuiz);
+      setDraft(loaded.draft);
+      setHasUnsupportedOptions(loaded.hasUnsupportedOptions);
+      setUnsupportedOptionWarning(loaded.unsupportedOptionWarning ?? null);
       setSelectedIndex(0);
       setEditorError(null);
       setMode('editor');
     } catch (err) {
       setListErrorTitle('Quiz açılamadı');
-      setListError(extractApiError(err, 'Quiz detayları yüklenemedi.'));
+      setListError(extractApiErrorMessage(err, 'Quiz detayları yüklenemedi.'));
     } finally {
       setLoadingQuizId(null);
     }
@@ -110,7 +93,7 @@ export function QuizBuilderPage() {
       setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
     } catch (err) {
       setListErrorTitle('Quiz silinemedi');
-      setListError(extractApiError(err, 'Quiz silinemedi.'));
+      setListError(extractApiErrorMessage(err, 'Quiz silinemedi.'));
     } finally {
       setDeletingId(null);
     }
@@ -118,6 +101,14 @@ export function QuizBuilderPage() {
 
   const handleSave = async (launchAfterSave: boolean) => {
     if (savingAction !== null) return;
+    if (hasUnsupportedOptions) {
+      setEditorError(
+        unsupportedOptionWarning ??
+          'Bu quiz 4 şıklı A-D yapısının dışında şıklar içeriyor. Veri kaybını önlemek için üzerine kaydetme engellendi.',
+      );
+      return;
+    }
+
     const validationError = validateQuizDraft(draft);
     if (validationError) {
       setEditorError(validationError);
@@ -134,7 +125,7 @@ export function QuizBuilderPage() {
         : await quizApi.create(payload);
       savedId = saved.id;
     } catch (err) {
-      setEditorError(extractApiError(err, 'Quiz kaydedilemedi. Lütfen tekrar dene.'));
+      setEditorError(extractApiErrorMessage(err, 'Quiz kaydedilemedi. Lütfen tekrar dene.'));
       return;
     } finally {
       setSavingAction(null);
@@ -194,20 +185,58 @@ export function QuizBuilderPage() {
             onDelete={handleDelete}
           />
         ) : (
-          <QuestionEditor
-            draft={draft}
-            selectedIndex={selectedIndex}
-            saving={savingAction !== null}
-            savingAction={savingAction}
-            error={editorError}
-            onChangeDraft={setDraft}
-            onSelectIndex={setSelectedIndex}
-            onBack={() => {
-              setEditorError(null);
-              setMode('list');
-            }}
-            onSave={(launch) => void handleSave(launch)}
-          />
+          <>
+            {hasUnsupportedOptions && (
+              <div
+                role="status"
+                className="mx-auto mb-5 flex w-full max-w-6xl flex-wrap items-start justify-between gap-3 rounded-xl border border-amber-500/45 bg-amber-950/30 p-4"
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <AlertTriangle
+                    className="mt-0.5 h-5 w-5 shrink-0 text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-amber-200">
+                      Salt okunur uyarı: Desteklenmeyen şık yapısı
+                    </p>
+                    <p className="mt-1 text-sm text-slate-200 [overflow-wrap:anywhere]">
+                      {unsupportedOptionWarning}
+                    </p>
+                  </div>
+                </div>
+                {draft.id && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(`/host?quizId=${encodeURIComponent(draft.id!)}`)
+                    }
+                    className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+                  >
+                    <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+                    Değiştirmeden Başlat
+                  </button>
+                )}
+              </div>
+            )}
+
+            <QuestionEditor
+              draft={draft}
+              selectedIndex={selectedIndex}
+              saving={savingAction !== null}
+              savingAction={savingAction}
+              error={editorError}
+              onChangeDraft={setDraft}
+              onSelectIndex={setSelectedIndex}
+              onBack={() => {
+                setEditorError(null);
+                setHasUnsupportedOptions(false);
+                setUnsupportedOptionWarning(null);
+                setMode('list');
+              }}
+              onSave={(launch) => void handleSave(launch)}
+            />
+          </>
         )}
       </main>
     </div>

@@ -4,6 +4,7 @@ import type {
   ClientToServerEvents,
   IGameSocket,
   ServerToClientEvents,
+  SocketLifecycleEvent,
 } from './types';
 
 export class SocketIOGameClient implements IGameSocket {
@@ -11,11 +12,11 @@ export class SocketIOGameClient implements IGameSocket {
 
   connect(): void {
     if (this.socket) {
-      if (!this.socket.connected) this.socket.connect();
+      if (!this.socket.active) this.socket.connect();
       return;
     }
 
-    this.socket = io(SOCKET_BASE_URL, {
+    this.socket = io(SOCKET_BASE_URL || undefined, {
       transports: ['websocket', 'polling'],
       autoConnect: true,
       reconnection: true,
@@ -24,7 +25,9 @@ export class SocketIOGameClient implements IGameSocket {
   }
 
   disconnect(): void {
-    this.socket?.disconnect();
+    if (!this.socket) return;
+    this.socket.sendBuffer = [];
+    this.socket.disconnect();
   }
 
   isConnected(): boolean {
@@ -35,7 +38,9 @@ export class SocketIOGameClient implements IGameSocket {
     event: E,
     payload: Parameters<ClientToServerEvents[E]>[0],
   ): void {
-    if (!this.socket) this.connect();
+    if (!this.socket || !this.socket.active) {
+      this.connect();
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (this.socket as any)?.emit(event, payload);
   }
@@ -45,6 +50,21 @@ export class SocketIOGameClient implements IGameSocket {
     handler: ServerToClientEvents[E],
   ): () => void {
     if (!this.socket) this.connect();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const raw = this.socket as any;
+    raw?.on(event, handler);
+    return () => {
+      raw?.off(event, handler);
+    };
+  }
+
+  onLifecycle(
+    event: SocketLifecycleEvent,
+    handler: (detail?: unknown) => void,
+  ): () => void {
+    if (!this.socket) {
+      this.connect();
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const raw = this.socket as any;
     raw?.on(event, handler);

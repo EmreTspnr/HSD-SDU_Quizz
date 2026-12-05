@@ -1,5 +1,5 @@
 import { gameSocket } from '@/services/socket';
-import { SOCKET_EVENTS } from '@/shared/contracts';
+import { SOCKET_EVENTS, type RoomErrorPayload } from '@/shared/contracts';
 import { useHostStore } from '../store/useHostStore';
 
 /**
@@ -7,15 +7,17 @@ import { useHostStore } from '../store/useHostStore';
  *
  * - Dinleyiciler yalnızca ilk aksiyonda tek sefer kurulur (StrictMode çift mount koruması).
  * - Sayfa yeniden render olsa da açık oda bağlantısı koparılmaz.
- * - Sunucu yanıt vermezse 8 sn sonunda kullanıcıya net hata mesajı döner.
+ * - Sunucu yanıt vermezse 10 sn sonunda kullanıcıya net hata mesajı döner
+ *   (backend MongoDB serverSelectionTimeoutMS=5000 ms sonrası SERVER_ERROR yetişebilsin diye).
  */
-const RESPONSE_TIMEOUT_MS = 8000;
+const RESPONSE_TIMEOUT_MS = 10_000;
 
 type PendingHostAction = 'createRoom' | 'startGame' | 'endQuestion' | 'nextQuestion';
 
 let unsubscribers: Array<() => void> = [];
 let pendingAction: PendingHostAction | null = null;
 let timeoutId: number | null = null;
+let socketUsedForHosting = false;
 
 const store = useHostStore.getState;
 
@@ -46,10 +48,35 @@ function isHosting(): boolean {
   return pin !== null && phase !== 'IDLE';
 }
 
-function ensureHostSocket() {
-  if (unsubscribers.length > 0) return;
+function formatRoomErrorMessage(payload: RoomErrorPayload): string {
+  const rawMessage = payload.message?.trim();
+  switch (payload.code) {
+    case 'SERVER_ERROR':
+      return rawMessage
+        ? `${rawMessage} Backend ve MongoDB veritabanı bağlantısını kontrol et.`
+        : 'Sunucu veya veritabanı hatası oluştu. Backend ve MongoDB bağlantısını kontrol et.';
+    case 'QUIZ_NOT_FOUND':
+      return rawMessage || 'Seçilen quiz sunucuda bulunamadı veya silinmiş.';
+    case 'ROOM_NOT_FOUND':
+      return rawMessage
+        ? `${rawMessage} Oda kapanmış veya sunucu yeniden başlatılmış olabilir.`
+        : 'Oda sunucuda artık bulunamıyor. Yeni bir oda açman gerekebilir.';
+    case 'UNAUTHORIZED_HOST':
+      return rawMessage
+        ? `${rawMessage} Host bağlantısı yenilendiyse odayı kapatıp yeniden aç.`
+        : 'Bu odayı yönetme yetkin yok. Odayı kapatıp yeniden aç.';
+    case 'GAME_ALREADY_STARTED':
+      return rawMessage || 'Bu odadaki yarışma zaten başlatılmış.';
+    default:
+      return rawMessage || 'Oda işlemi sırasında beklenmeyen bir hata oluştu.';
+  }
+}
 
+function ensureHostSocket() {
+  socketUsedForHosting = true;
   gameSocket.connect();
+
+  if (unsubscribers.length > 0) return;
 
   unsubscribers = [
     gameSocket.on(SOCKET_EVENTS.ROOM_CREATED, (payload) => {
@@ -89,7 +116,32 @@ function ensureHostSocket() {
     gameSocket.on(SOCKET_EVENTS.ROOM_ERROR, (payload) => {
       if (pendingAction === null && !isHosting()) return;
       settlePending();
-      store().setError(payload.message);
+      store().setError(formatRoomErrorMessage(payload));
+    }),
+
+    gameSocket.onLifecycle('connect_error', (detail) => {
+      if (pendingAction === null && !isHosting()) return;
+      settlePending();
+      const detailMessage =
+        detail instanceof Error && detail.message.trim() ? ` (${detail.message.trim()})` : '';
+      store().setError(
+        `Sunucu ile canlı bağlantı kurulamadı${detailMessage}. Backend sunucusunu ve ağ bağlantısını kontrol et.`,
+      );
+    }),
+
+    gameSocket.onLifecycle('disconnect', (reason) => {
+      if (reason === 'io client disconnect') return;
+      if (isHosting() && store().phase !== 'GAME_OVER') {
+        settlePending();
+        store().setError(
+          'Sunucu bağlantısı beklenmedik şekilde kesildi. Odayı kapatıp yeniden açman gerekebilir.',
+        );
+        return;
+      }
+      if (pendingAction !== null) {
+        settlePending();
+        store().setError('İşlem sırasında sunucu bağlantısı kesildi. Lütfen tekrar dene.');
+      }
     }),
   ];
 }
@@ -103,38 +155,43 @@ export function createHostRoom(quizId: string): void {
   ensureHostSocket();
   startPending(
     'createRoom',
-    'Sunucudan oda yanıtı gelmedi. Backend sunucusunun çalıştığından emin ol.',
+    'Sunucudan oda yanıtı gelmedi. Backend ve MongoDB bağlantısının çalıştığından emin ol.',
   );
   gameSocket.emit(SOCKET_EVENTS.HOST_CREATE_ROOM, { quizId: trimmed });
 }
 
 export function startHostedGame(): void {
-  const { pin } = store();
-  if (!pin) return;
+  const { pin, phase } = store();
+  if (!pin || phase !== 'LOBBY') return;
   ensureHostSocket();
   startPending('startGame', 'Oyun başlatılamadı. Bağlantını kontrol edip tekrar dene.');
   gameSocket.emit(SOCKET_EVENTS.HOST_START_GAME, { pin });
 }
 
 export function endCurrentQuestion(): void {
-  const { pin } = store();
-  if (!pin) return;
+  const { pin, phase } = store();
+  if (!pin || phase !== 'QUESTION_ACTIVE') return;
   ensureHostSocket();
   startPending('endQuestion', 'Soru sonlandırılamadı. Birkaç saniye içinde otomatik bitecek.');
   gameSocket.emit(SOCKET_EVENTS.HOST_END_QUESTION, { pin });
 }
 
 export function goToNextQuestion(): void {
-  const { pin } = store();
-  if (!pin) return;
+  const { pin, phase } = store();
+  if (!pin || phase !== 'QUESTION_RESULT') return;
   ensureHostSocket();
   startPending('nextQuestion', 'Sonraki aşamaya geçilemedi. Tekrar dene.');
   gameSocket.emit(SOCKET_EVENTS.HOST_NEXT_QUESTION, { pin });
 }
 
 export function resetHostedGame(): void {
+  const shouldDisconnect = isHosting() || pendingAction !== null || socketUsedForHosting;
   settlePending();
   store().reset();
+  if (shouldDisconnect) {
+    socketUsedForHosting = false;
+    gameSocket.disconnect();
+  }
 }
 
 // Vite HMR bu modülü yeniden yüklediğinde eski dinleyicileri sök, çift kayıt olmasın
@@ -142,6 +199,7 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     unsubscribers.forEach((off) => off());
     unsubscribers = [];
+    socketUsedForHosting = false;
     settlePending();
   });
 }
