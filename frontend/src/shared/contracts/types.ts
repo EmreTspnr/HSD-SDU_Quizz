@@ -135,6 +135,8 @@ export interface GameFinishedPayload {
 
 export interface RoomErrorPayload {
   code:
+    | 'INVALID_NICKNAME'
+    | 'QUIZ_NOT_FOUND'
     | 'ROOM_NOT_FOUND'
     | 'GAME_ALREADY_STARTED'
     | 'NICKNAME_TAKEN'
