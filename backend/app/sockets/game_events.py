@@ -3,6 +3,7 @@ import asyncio
 import socketio
 
 from app.engine.game_manager import (
+    CLEANUP_INTERVAL_SEC,
     DISCONNECT_GRACE_SEC,
     GRACE_MS,
     LOBBY_GRACE_SEC,
@@ -23,6 +24,7 @@ def register_socket_events(sio: socketio.AsyncServer) -> None:
     """
 
     background_tasks: set[asyncio.Task] = set()
+    cleanup_started = False
 
     def spawn(coro) -> None:
         """Arka plan görevi başlatır (referansı tutar ki çöp toplayıcı silmesin)."""
@@ -34,6 +36,15 @@ def register_socket_events(sio: socketio.AsyncServer) -> None:
         await sio.emit(
             "room:error", {"code": err.code, "message": err.message}, to=sid
         )
+
+    async def kick_old_connection(old_sid: str, new_sid: str) -> None:
+        """Eski bağlantı hâlâ açık görünüyorsa kapat (çift bağlantı olmasın)."""
+        if old_sid == new_sid:
+            return
+        try:
+            await sio.disconnect(old_sid)
+        except Exception:
+            pass
 
     # ---------- Soru akışı yardımcıları ----------
 
@@ -97,24 +108,50 @@ def register_socket_events(sio: socketio.AsyncServer) -> None:
                 "room:players_updated", game_manager.players_payload(room), to=room.pin
             )
 
+    async def cleanup_loop() -> None:
+        """Terk edilmiş / biten odaları periyodik olarak temizler."""
+        while True:
+            await asyncio.sleep(CLEANUP_INTERVAL_SEC)
+            try:
+                for room, reason in game_manager.expired_rooms():
+                    if reason != "FINISHED":  # biten oyunda oyuncular zaten sonucu gördü
+                        await sio.emit(
+                            "room:closed",
+                            {"pin": room.pin, "reason": reason},
+                            to=room.pin,
+                        )
+                    await sio.close_room(room.pin)
+                    game_manager.close_room(room)
+                    print(f"[cleanup] oda kapatıldı: {room.pin} ({reason})")
+            except Exception as exc:
+                print(f"[cleanup] hata: {exc}")
+
     # ---------- Bağlantı ----------
 
     @sio.event
     async def connect(sid: str, environ: dict) -> None:
+        nonlocal cleanup_started
         print(f"[socket] connected: {sid}")
+        if not cleanup_started:  # temizlik döngüsü ilk bağlantıda başlar
+            cleanup_started = True
+            spawn(cleanup_loop())
 
     @sio.event
     async def disconnect(sid: str) -> None:
         print(f"[socket] disconnected: {sid}")
+
         result = game_manager.mark_disconnected(sid)
-        if result is None:
-            return  # host, bilinmeyen ya da yerine yenisi gelmiş eski bağlantı
-        room, player = result
-        if room.phase == Phase.LOBBY:
-            spawn(drop_from_lobby_later(room, player, player.disconnected_at))
-        elif room.phase == Phase.QUESTION_ACTIVE:
-            spawn(recheck_early_end(room, room.current_question))
-        # TODO [BE 2]: Host ayrılırsa mantığı
+        if result is not None:  # oyuncu koptu
+            room, player = result
+            if room.phase == Phase.LOBBY:
+                spawn(drop_from_lobby_later(room, player, player.disconnected_at))
+            elif room.phase == Phase.QUESTION_ACTIVE:
+                spawn(recheck_early_end(room, room.current_question))
+            return
+
+        host_room = game_manager.find_room_by_host(sid)
+        if host_room is not None:  # host koptu: oyun devam eder, süre dolarsa oda kapanır
+            game_manager.mark_host_disconnected(host_room)
 
     # ---------- Lobi ----------
 
@@ -142,9 +179,25 @@ def register_socket_events(sio: socketio.AsyncServer) -> None:
                 "quizId": quiz["id"],
                 "quizTitle": quiz["title"],
                 "totalQuestions": len(quiz["questions"]),
+                "hostToken": room.host_token,
             },
             to=sid,
         )
+
+    @sio.on("host:rejoin_room")
+    async def on_host_rejoin_room(sid: str, data: dict) -> None:
+        data = data or {}
+        try:
+            room, old_sid = game_manager.rejoin_host(
+                data.get("pin", ""), data.get("hostToken", ""), sid
+            )
+        except GameError as err:
+            await emit_error(sid, err)
+            return
+
+        await sio.enter_room(sid, room.pin)
+        await kick_old_connection(old_sid, sid)
+        await sio.emit("host:rejoined", game_manager.host_state(room), to=sid)
 
     @sio.on("player:join_room")
     async def on_player_join_room(sid: str, data: dict) -> None:
@@ -186,12 +239,7 @@ def register_socket_events(sio: socketio.AsyncServer) -> None:
             return
 
         await sio.enter_room(sid, room.pin)
-        if old_sid != sid:
-            # Eski bağlantı hâlâ açık görünüyorsa kapat (çift oyuncu olmasın)
-            try:
-                await sio.disconnect(old_sid)
-            except Exception:
-                pass
+        await kick_old_connection(old_sid, sid)
         await sio.emit("player:rejoined", game_manager.player_state(room, player), to=sid)
 
     # ---------- Oyun ----------

@@ -95,12 +95,13 @@ LOBBY ──► QUESTION_ACTIVE ──► QUESTION_RESULT ──► LEADERBOARD 
 | `player:join_room` | Player | `{ "pin": "482910", "nickname": "Selim" }` | Oyuncu odaya katılır; sunucu `player:joined` ve odaya `room:players_updated` döner |
 | `player:submit_answer` | Player | `{ "pin": "482910", "questionIndex": 0, "optionId": "A" }` | Oyuncu seçtiği şıkkı gönderir; cevap süresi backend'de hesaplanır |
 | `player:rejoin_room` | Player | `{ "pin": "482910", "reconnectToken": "..." }` | Bağlantısı kopan / sayfayı yenileyen oyuncu aynı oyuncu olarak geri döner; sunucu `player:rejoined` döner |
+| `host:rejoin_room` | Host | `{ "pin": "482910", "hostToken": "..." }` | Bağlantısı kopan / sayfayı yenileyen host aynı odaya geri döner; sunucu `host:rejoined` döner |
 
 ### 5.2 Server → Client (Backend'in Yayınladığı Eventler)
 
 | Event Adı | Hedef | Payload |
 | :--- | :--- | :--- |
-| `room:created` | Host | `{ "pin": "482910", "quizId": "quiz_01", "quizTitle": "...", "totalQuestions": 10 }` |
+| `room:created` | Host | `{ "pin": "482910", "quizId": "quiz_01", "quizTitle": "...", "totalQuestions": 10, "hostToken": "..." }` |
 | `player:joined` | Player | `{ "pin": "482910", "playerId": "sid_123", "nickname": "Selim", "quizTitle": "...", "reconnectToken": "..." }` |
 | `room:players_updated` | Tüm Oda | `{ "pin": "482910", "players": [{ "id": "sid_123", "nickname": "Selim", "score": 0, "streak": 0 }] }` |
 | `game:question_started` | Tüm Oda | `{ "questionIndex": 0, "totalQuestions": 10, "text": "...", "options": [{ "id": "A", "text": "..." }], "durationSec": 20, "startedAt": 1764860000000 }` |
@@ -111,6 +112,8 @@ LOBBY ──► QUESTION_ACTIVE ──► QUESTION_RESULT ──► LEADERBOARD 
 | `game:finished` | Tüm Oda | `{ "podium": [...], "leaderboard": [...] }` |
 | `room:error` | İstemci | `{ "code": "ROOM_NOT_FOUND", "message": "Bu PIN ile aktif oda bulunamadı." }` |
 | `player:rejoined` | Player | Aşağıdaki "Durum özeti" |
+| `host:rejoined` | Host | Aşağıdaki "Host durum özeti" |
+| `room:closed` | Tüm Oda | `{ "pin": "482910", "reason": "HOST_LEFT" }` (`reason`: `HOST_LEFT` host 120 sn dönmedi, `INACTIVE` oda 2 saat hareketsiz kaldı) |
 
 ### Durum özeti (`player:rejoined`)
 `phase` değerine göre ilgili alanlar gelir:
@@ -131,6 +134,22 @@ LOBBY ──► QUESTION_ACTIVE ──► QUESTION_RESULT ──► LEADERBOARD 
 - `players`: sadece LOBBY. `question`, `hasAnswered`, `answeredOptionId`: sadece QUESTION_ACTIVE. `questionEnded`, `myResult`: sadece QUESTION_RESULT. `finished`: sadece GAME_OVER.
 - Geri sayım için `question.remainingMs` kullanılır.
 - `playerId` artık socket id değil, oyuncuya özel kalıcı kimliktir.
+
+### Host durum özeti (`host:rejoined`)
+```json
+{
+  "pin": "482910", "quizId": "quiz_99ee8085", "quizTitle": "...", "totalQuestions": 10,
+  "phase": "QUESTION_ACTIVE",
+  "players": [{ "id": "player_a1b2c3d4", "nickname": "Selim", "score": 0, "streak": 0 }],
+  "serverTime": 1764860000000,
+  "question": { "...game:question_started payload'ı...", "remainingMs": 12400 },
+  "answeredCount": 14, "totalPlayers": 25,
+  "questionEnded": { "...game:question_ended payload'ı..." },
+  "finished": { "...game:finished payload'ı..." }
+}
+```
+- `question`, `answeredCount`, `totalPlayers`: sadece QUESTION_ACTIVE. `questionEnded`: sadece QUESTION_RESULT. `finished`: sadece GAME_OVER.
+- Host kopunca oyun durmaz, süre işlemeye devam eder. Host 120 sn dönmezse oda kapanır.
 
 ### Hata Kodları (`room:error`)
 - `INVALID_NICKNAME`: Takma ad 2-20 karakter olmalı.
