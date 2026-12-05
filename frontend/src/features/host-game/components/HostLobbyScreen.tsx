@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Loader2, Play, Users } from 'lucide-react';
+import { Check, Copy, Loader2, Play, Users, Wifi } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { useHostStore } from '../store/useHostStore';
 import { resetHostedGame, startHostedGame } from '../services/hostSocket';
@@ -33,6 +33,8 @@ export function HostLobbyScreen() {
   if (!pin) return null;
 
   const playUrl = `${window.location.origin}/play`;
+  const isLocalhost =
+    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
   const handleCopyPin = async () => {
     let didCopy = false;
@@ -88,6 +90,17 @@ export function HostLobbyScreen() {
               </span>{' '}
               adresine gir ve PIN&apos;i yaz:
             </p>
+
+            {isLocalhost && (
+              <p className="mt-3 flex items-start gap-2 rounded-xl bg-black/25 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-white/90 sm:text-sm">
+                <Wifi className="mt-0.5 h-4 w-4 shrink-0 text-white" aria-hidden="true" />
+                <span>
+                  Telefonlar <code className="font-bold">localhost</code> adresini açamaz. Salondan
+                  katılım için bu sayfayı bilgisayarının yerel ağ IP&apos;siyle aç (örn.{' '}
+                  <code className="font-bold">http://192.168.x.x:5173/host</code>).
+                </span>
+              </p>
+            )}
 
             <div className="mt-5 flex flex-wrap items-center gap-4">
               <h1
