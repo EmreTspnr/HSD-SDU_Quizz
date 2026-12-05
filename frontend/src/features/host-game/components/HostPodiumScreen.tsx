@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Medal, RotateCcw, Trophy } from 'lucide-react';
+import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import type { Player } from '@/shared/contracts';
 import { useHostStore } from '../store/useHostStore';
 import { resetHostedGame } from '../services/hostSocket';
@@ -60,7 +61,14 @@ export function HostPodiumScreen() {
 
   return (
     <section aria-labelledby="host-podium-heading" className="mx-auto w-full max-w-5xl">
-      <div className="text-center">
+      <div className="flex flex-col items-center text-center">
+        <img
+          src={hsdLogoWhite}
+          alt="HSD - Huawei Student Developers"
+          width={1024}
+          height={296}
+          className="mb-5 h-9 w-auto shrink-0 sm:h-11"
+        />
         <h1
           id="host-podium-heading"
           ref={headingRef}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AxiosError } from 'axios';
 import { Tv } from 'lucide-react';
+import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
 import { QuizListView } from '../components/QuizListView';
@@ -128,11 +129,19 @@ export function QuizBuilderPage() {
     <div className="min-h-dvh bg-slate-950 text-slate-100 caret-hsd-bright selection:bg-hsd/60 selection:text-white">
       <header className="border-b border-slate-800/80 bg-slate-950/90">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <Link to="/" className="flex items-center gap-2 text-base font-bold text-slate-200">
-            <span className="rounded-md bg-hsd px-1.5 py-0.5 text-sm font-black tracking-tight text-white">
-              HSD
-            </span>
-            Quizz
+          <Link
+            to="/"
+            className="flex items-center gap-3 text-base font-bold text-slate-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-100"
+          >
+            <img
+              src={hsdLogoWhite}
+              alt="HSD - Huawei Student Developers"
+              width={1024}
+              height={296}
+              className="h-7 w-auto shrink-0 sm:h-8"
+            />
+            <span className="h-5 w-px bg-slate-700" aria-hidden="true" />
+            <span className="tracking-tight text-slate-100">Quizz</span>
           </Link>
 
           <Link

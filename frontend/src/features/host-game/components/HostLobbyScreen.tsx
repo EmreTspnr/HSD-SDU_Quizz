@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Loader2, Play, Users } from 'lucide-react';
+import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { useHostStore } from '../store/useHostStore';
 import { resetHostedGame, startHostedGame } from '../services/hostSocket';
 
@@ -81,10 +82,19 @@ export function HostLobbyScreen() {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/20 pt-4 text-sm font-semibold text-white/90">
-            <span className="[overflow-wrap:anywhere]">{quizTitle}</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{totalQuestions} soru</span>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/20 pt-4 text-sm font-semibold text-white/90">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="[overflow-wrap:anywhere]">{quizTitle}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{totalQuestions} soru</span>
+            </div>
+            <img
+              src={hsdLogoWhite}
+              alt="HSD - Huawei Student Developers"
+              width={1024}
+              height={296}
+              className="h-6 w-auto shrink-0 opacity-95 sm:h-7"
+            />
           </div>
         </div>
 
