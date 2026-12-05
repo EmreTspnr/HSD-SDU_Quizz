@@ -21,6 +21,11 @@ export const quizApi = {
     return data;
   },
 
+  async update(quizId: string, payload: QuizCreateInput): Promise<Quiz> {
+    const { data } = await httpClient.put<Quiz>(`/quizzes/${quizId}`, payload);
+    return data;
+  },
+
   async remove(quizId: string): Promise<void> {
     await httpClient.delete(`/quizzes/${quizId}`);
   },

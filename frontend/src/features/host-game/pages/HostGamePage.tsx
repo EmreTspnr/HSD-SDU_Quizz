@@ -1,17 +1,82 @@
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertCircle, PenSquare, X } from 'lucide-react';
+import { useHostStore } from '../store/useHostStore';
+import { HostSetupScreen } from '../components/HostSetupScreen';
+import { HostLobbyScreen } from '../components/HostLobbyScreen';
+import { HostQuestionScreen } from '../components/HostQuestionScreen';
+import { HostResultScreen } from '../components/HostResultScreen';
+import { HostPodiumScreen } from '../components/HostPodiumScreen';
+
 /**
- * [FE 1] Host Oyun Ekranı (Lobi -> Soru Projeksiyonu -> Sonuç -> Podyum)
- * TODO [FE 1]:
- * 1. `gameSocket.emit(SOCKET_EVENTS.HOST_CREATE_ROOM, { quizId })` ile oda açın.
- * 2. `room:players_updated`, `game:question_started`, `game:question_ended`, `game:finished` eventlerini dinleyin.
- * 3. `useHostStore` fazlarına göre Lobi / Soru / Liderlik / Podyum bileşenlerini gösterin.
+ * [FE 1] Host Oyun Ekranı (/host)
+ * Akış: IDLE (Quiz seçimi) -> LOBBY -> QUESTION_ACTIVE -> QUESTION_RESULT -> GAME_OVER
  */
 export function HostGamePage() {
+  const [searchParams] = useSearchParams();
+  const initialQuizId = searchParams.get('quizId');
+
+  const phase = useHostStore((state) => state.phase);
+  const pin = useHostStore((state) => state.pin);
+  const error = useHostStore((state) => state.error);
+  const setError = useHostStore((state) => state.setError);
+  const questionIndex = useHostStore((state) => state.currentQuestion?.questionIndex);
+
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-bold">Host Ekranı</h1>
-      <p className="mt-2 text-slate-400">
-        [FE 1] Host lobi, soru projeksiyonu ve podyum bileşenleri buraya eklenecek.
-      </p>
-    </main>
+    <div className="min-h-dvh bg-slate-950 text-slate-100 caret-hsd-bright selection:bg-hsd/60 selection:text-white">
+      <header className="border-b border-slate-800/80 bg-slate-950/90">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
+          <Link to="/" className="flex items-center gap-2 text-base font-bold text-slate-200">
+            <span className="rounded-md bg-hsd px-1.5 py-0.5 text-sm font-black tracking-tight text-white">
+              HSD
+            </span>
+            Quizz
+          </Link>
+
+          <div className="flex items-center gap-3">
+            {pin && phase !== 'IDLE' && (
+              <span className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1 text-sm font-black tracking-wider tabular-nums text-slate-100">
+                PIN: {pin}
+              </span>
+            )}
+
+            {phase === 'IDLE' && (
+              <Link
+                to="/builder"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-slate-600"
+              >
+                <PenSquare className="h-3.5 w-3.5 text-hsd-bright" aria-hidden="true" />
+                Quiz Oluşturucu
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="px-5 py-8 sm:py-10">
+        {error && (
+          <div
+            role="alert"
+            className="mx-auto mb-6 flex max-w-5xl items-start gap-3 rounded-xl border border-hsd-bright/60 bg-hsd-deep/30 p-4"
+          >
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-hsd-bright" aria-hidden="true" />
+            <p className="min-w-0 flex-1 text-sm font-semibold text-slate-50">{error}</p>
+            <button
+              type="button"
+              aria-label="Hata mesajını kapat"
+              onClick={() => setError(null)}
+              className="shrink-0 cursor-pointer rounded-md p-1 text-slate-300 hover:bg-black/20 hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {phase === 'IDLE' && <HostSetupScreen initialQuizId={initialQuizId} />}
+        {phase === 'LOBBY' && <HostLobbyScreen />}
+        {phase === 'QUESTION_ACTIVE' && <HostQuestionScreen key={questionIndex} />}
+        {(phase === 'QUESTION_RESULT' || phase === 'LEADERBOARD') && <HostResultScreen />}
+        {phase === 'GAME_OVER' && <HostPodiumScreen />}
+      </main>
+    </div>
   );
 }
