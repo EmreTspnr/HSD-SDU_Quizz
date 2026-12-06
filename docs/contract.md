@@ -45,7 +45,7 @@ Alan adı veya event ismi değişikliği gerektiğinde önce bu dosya güncellen
 ### Player & LeaderboardEntry
 ```json
 {
-  "id": "player_sid_123",
+  "id": "player_a1b2c3d4",
   "nickname": "Selim",
   "score": 1850,
   "streak": 2
@@ -77,7 +77,7 @@ LOBBY ──► QUESTION_ACTIVE ──► QUESTION_RESULT ──► LEADERBOARD 
 - `LOBBY`: Host odayı açtı, oyuncular PIN ile katılıyor.
 - `QUESTION_ACTIVE`: Soru ekranda, geri sayım işliyor, oyuncular cevap gönderiyor.
 - `QUESTION_RESULT`: Süre doldu (veya herkes cevapladı); doğru cevap ve şık dağılımı gösteriliyor.
-- `LEADERBOARD`: Güncel sıralama ekranı.
+- `LEADERBOARD`: Backend'de ayrı bir faz olarak yayınlanmaz. Güncel sıralama, `QUESTION_RESULT` ile birlikte `game:question_ended` içindeki `leaderboard` alanıyla gelir; ayrı bir sıralama ekranı gösterilecekse frontend sonuç ekranından sonra kendisi geçirir.
 - `GAME_OVER`: Tüm sorular bitti, final podyumu gösteriliyor.
 
 ---
@@ -102,8 +102,8 @@ LOBBY ──► QUESTION_ACTIVE ──► QUESTION_RESULT ──► LEADERBOARD 
 | Event Adı | Hedef | Payload |
 | :--- | :--- | :--- |
 | `room:created` | Host | `{ "pin": "482910", "quizId": "quiz_01", "quizTitle": "...", "totalQuestions": 10, "hostToken": "..." }` |
-| `player:joined` | Player | `{ "pin": "482910", "playerId": "sid_123", "nickname": "Selim", "quizTitle": "...", "reconnectToken": "..." }` |
-| `room:players_updated` | Tüm Oda | `{ "pin": "482910", "players": [{ "id": "sid_123", "nickname": "Selim", "score": 0, "streak": 0 }] }` |
+| `player:joined` | Player | `{ "pin": "482910", "playerId": "player_a1b2c3d4", "nickname": "Selim", "quizTitle": "...", "reconnectToken": "..." }` |
+| `room:players_updated` | Tüm Oda | `{ "pin": "482910", "players": [{ "id": "player_a1b2c3d4", "nickname": "Selim", "score": 0, "streak": 0 }] }` |
 | `game:question_started` | Tüm Oda | `{ "questionIndex": 0, "totalQuestions": 10, "text": "...", "options": [{ "id": "A", "text": "..." }], "durationSec": 20, "startedAt": 1764860000000 }` |
 | `game:answer_received` | Host | `{ "answeredCount": 14, "totalPlayers": 25 }` |
 | `player:answer_ack` | Player | `{ "questionIndex": 0, "optionId": "A" }` *(Cevabın alındığını doğrular, doğru/yanlış bilgisini soru bitince verir)* |
@@ -117,40 +117,57 @@ LOBBY ──► QUESTION_ACTIVE ──► QUESTION_RESULT ──► LEADERBOARD 
 | `room:host_status` | Tüm Oda | `{ "pin": "482910", "connected": false }` (host koptuğunda `false`, geri döndüğünde `true`) |
 
 ### Durum özeti (`player:rejoined`)
-`phase` değerine göre ilgili alanlar gelir:
+Her fazda gelen alanlar:
+
+| Alan | Açıklama |
+| :--- | :--- |
+| `pin`, `playerId`, `nickname`, `quizTitle` | Oyuncu ve oda bilgisi |
+| `phase` | `LOBBY` \| `QUESTION_ACTIVE` \| `QUESTION_RESULT` \| `GAME_OVER` |
+| `score`, `streak` | Oyuncunun güncel puanı ve serisi |
+| `rank` | Sıralaması (`LOBBY` fazında `null`) |
+| `hostConnected` | Host bağlı mı (`false` ise "host bağlantısı koptu" uyarısı gösterilebilir) |
+| `serverTime` | Sunucu saati (ms) |
+
+Faza göre ek alanlar:
+
+| Faz | Ek alanlar |
+| :--- | :--- |
+| `LOBBY` | `players`: lobideki oyuncu listesi |
+| `QUESTION_ACTIVE` | `question` (`game:question_started` payload'ı + `remainingMs`), `hasAnswered`, `answeredOptionId` |
+| `QUESTION_RESULT` | `question` (soru metni ve şıklar, `remainingMs` **yok**), `hasAnswered`, `answeredOptionId`, `questionEnded` (`game:question_ended` payload'ı), `myResult` (`player:question_result` payload'ı: `isCorrect`, `earnedPoints`, `totalScore`, `rank`, `streak`) |
+| `GAME_OVER` | `finished` (`game:finished` payload'ı) |
+
+Örnek (`QUESTION_RESULT`):
 ```json
 {
   "pin": "482910", "playerId": "player_a1b2c3d4", "nickname": "Selim", "quizTitle": "...",
-  "phase": "QUESTION_ACTIVE",
-  "score": 1850, "streak": 2, "rank": 2, "serverTime": 1764860000000,
-  "players": [],
-  "question": { "...game:question_started payload'ı...", "remainingMs": 12400 },
-  "hasAnswered": true, "answeredOptionId": "A",
-  "questionEnded": { "...game:question_ended payload'ı..." },
-  "myResult": { "...player:question_result payload'ı..." },
-  "finished": { "...game:finished payload'ı..." }
+  "phase": "QUESTION_RESULT",
+  "score": 1850, "streak": 0, "rank": 2, "hostConnected": true, "serverTime": 1764860000000,
+  "question": { "questionIndex": 0, "totalQuestions": 10, "text": "...", "options": [{ "id": "A", "text": "..." }], "durationSec": 20, "startedAt": 1764860000000 },
+  "hasAnswered": true, "answeredOptionId": "B",
+  "questionEnded": { "questionIndex": 0, "correctOptionId": "A", "optionCounts": { "A": 12, "B": 4 }, "leaderboard": [] },
+  "myResult": { "isCorrect": false, "earnedPoints": 0, "totalScore": 1850, "rank": 2, "streak": 0 }
 }
 ```
-- `phase`: `LOBBY` | `QUESTION_ACTIVE` | `QUESTION_RESULT` | `GAME_OVER`
-- `players`: sadece LOBBY. `question`, `hasAnswered`, `answeredOptionId`: sadece QUESTION_ACTIVE. `questionEnded`, `myResult`: sadece QUESTION_RESULT. `finished`: sadece GAME_OVER.
-- Geri sayım için `question.remainingMs` kullanılır.
-- `playerId` artık socket id değil, oyuncuya özel kalıcı kimliktir.
+
+- Geri sayım için `question.remainingMs` kullanılır (sadece `QUESTION_ACTIVE`).
+- `hasAnswered: false` ise `answeredOptionId` `null` olur. `QUESTION_RESULT`'ta oyuncu hiç cevap vermediyse `hasAnswered: false`, `myResult.isCorrect: false` ve `myResult.earnedPoints: 0` gelir.
+- `playerId` socket id değil, oyuncuya özel kalıcı kimliktir.
 
 ### Host durum özeti (`host:rejoined`)
-```json
-{
-  "pin": "482910", "quizId": "quiz_99ee8085", "quizTitle": "...", "totalQuestions": 10,
-  "phase": "QUESTION_ACTIVE",
-  "players": [{ "id": "player_a1b2c3d4", "nickname": "Selim", "score": 0, "streak": 0 }],
-  "serverTime": 1764860000000,
-  "question": { "...game:question_started payload'ı...", "remainingMs": 12400 },
-  "answeredCount": 14, "totalPlayers": 25,
-  "questionEnded": { "...game:question_ended payload'ı..." },
-  "finished": { "...game:finished payload'ı..." }
-}
-```
-- `question`, `answeredCount`, `totalPlayers`: sadece QUESTION_ACTIVE. `questionEnded`: sadece QUESTION_RESULT. `finished`: sadece GAME_OVER.
-- Host kopunca oyun durmaz, süre işlemeye devam eder. Host 120 sn dönmezse oda kapanır.
+Her fazda gelen alanlar: `pin`, `quizId`, `quizTitle`, `totalQuestions`, `phase`, `players` (oyuncu listesi), `serverTime`.
+
+Faza göre ek alanlar:
+
+| Faz | Ek alanlar |
+| :--- | :--- |
+| `LOBBY` | (yok, `players` yeterli) |
+| `QUESTION_ACTIVE` | `question` (`game:question_started` payload'ı + `remainingMs`), `answeredCount`, `totalPlayers` |
+| `QUESTION_RESULT` | `question` (soru metni ve şıklar, `remainingMs` **yok**), `questionEnded` (`game:question_ended` payload'ı) |
+| `GAME_OVER` | `finished` (`game:finished` payload'ı) |
+
+- Host kopunca oyun durmaz, süre sunucuda işlemeye devam eder. Host 120 sn dönmezse oda kapanır (`room:closed`, `reason: "HOST_LEFT"`).
+- Host geri dönünce oyunculara `room:host_status` `{ "pin": "...", "connected": true }` gider.
 
 ### Hata Kodları (`room:error`)
 - `INVALID_NICKNAME`: Takma ad 2-20 karakter olmalı.
