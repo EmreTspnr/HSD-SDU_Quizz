@@ -114,6 +114,7 @@ LOBBY ──► QUESTION_ACTIVE ──► QUESTION_RESULT ──► LEADERBOARD 
 | `player:rejoined` | Player | Aşağıdaki "Durum özeti" |
 | `host:rejoined` | Host | Aşağıdaki "Host durum özeti" |
 | `room:closed` | Tüm Oda | `{ "pin": "482910", "reason": "HOST_LEFT" }` (`reason`: `HOST_LEFT` host 120 sn dönmedi, `INACTIVE` oda 2 saat hareketsiz kaldı) |
+| `room:host_status` | Tüm Oda | `{ "pin": "482910", "connected": false }` (host koptuğunda `false`, geri döndüğünde `true`) |
 
 ### Durum özeti (`player:rejoined`)
 `phase` değerine göre ilgili alanlar gelir:
