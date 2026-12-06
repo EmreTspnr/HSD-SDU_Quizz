@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, PenSquare, RotateCcw, X } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
-import { OrganizerGate, isOrganizerConfirmed } from '@/shared/ui';
+import type { QuizSummary } from '@/shared/contracts';
+import { OrganizerGate, isOrganizerConfirmed, resetOrganizerConfirmation } from '@/shared/ui';
 import { resetHostedGame } from '../services/hostSocket';
 import { useHostStore } from '../store/useHostStore';
 import { HostSetupScreen } from '../components/HostSetupScreen';
@@ -26,6 +27,7 @@ export function HostGamePage() {
   const questionIndex = useHostStore((state) => state.currentQuestion?.questionIndex);
   const prevQuizIdRef = useRef<string | null>(initialQuizId);
   const [organizerConfirmed, setOrganizerConfirmed] = useState(() => isOrganizerConfirmed());
+  const [prefetchedQuizzes, setPrefetchedQuizzes] = useState<QuizSummary[] | undefined>(undefined);
 
   useEffect(() => {
     if (useHostStore.getState().phase === 'GAME_OVER') {
@@ -128,9 +130,23 @@ export function HostGamePage() {
 
         {phase === 'IDLE' &&
           (organizerConfirmed ? (
-            <HostSetupScreen initialQuizId={initialQuizId} />
+            <HostSetupScreen
+              initialQuizId={initialQuizId}
+              initialQuizzes={prefetchedQuizzes}
+              onUnauthorized={() => {
+                resetOrganizerConfirmation();
+                setPrefetchedQuizzes(undefined);
+                setOrganizerConfirmed(false);
+              }}
+            />
           ) : (
-            <OrganizerGate areaName="Host" onConfirm={() => setOrganizerConfirmed(true)} />
+            <OrganizerGate
+              areaName="Host"
+              onConfirm={(quizzes) => {
+                setPrefetchedQuizzes(quizzes);
+                setOrganizerConfirmed(true);
+              }}
+            />
           ))}
         {phase === 'LOBBY' && <HostLobbyScreen />}
         {phase === 'QUESTION_ACTIVE' && <HostQuestionScreen key={questionIndex} />}

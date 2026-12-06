@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { BackButton } from '@/shared/ui';
+import { isAdminUnauthorizedError } from '@/services/api/adminAuth';
 import { extractApiErrorMessage } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
@@ -18,16 +19,47 @@ import { useHostStore } from '../store/useHostStore';
 
 interface HostSetupScreenProps {
   initialQuizId: string | null;
+  initialQuizzes?: QuizSummary[];
+  onUnauthorized?: () => void;
 }
 
-export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
+function pickInitialQuizId(
+  data: QuizSummary[],
+  initialQuizId: string | null,
+  current: string,
+  appliedInitialQuizIdRef: { current: string | null },
+): string {
+  if (
+    initialQuizId &&
+    appliedInitialQuizIdRef.current !== initialQuizId &&
+    data.some((q) => q.id === initialQuizId)
+  ) {
+    appliedInitialQuizIdRef.current = initialQuizId;
+    return initialQuizId;
+  }
+  if (current && data.some((q) => q.id === current && q.questionCount > 0)) {
+    return current;
+  }
+  return data.find((q) => q.questionCount > 0)?.id ?? data[0]?.id ?? '';
+}
+
+export function HostSetupScreen({
+  initialQuizId,
+  initialQuizzes,
+  onUnauthorized,
+}: HostSetupScreenProps) {
   const isBusy = useHostStore((state) => state.isBusy);
   const setHostError = useHostStore((state) => state.setError);
-  const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedQuizId, setSelectedQuizId] = useState<string>(initialQuizId ?? '');
   const appliedInitialQuizIdRef = useRef<string | null>(null);
+  const skippedInitialFetchRef = useRef(Boolean(initialQuizzes));
+  const [quizzes, setQuizzes] = useState<QuizSummary[]>(() => initialQuizzes ?? []);
+  const [loading, setLoading] = useState(() => !initialQuizzes);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedQuizId, setSelectedQuizId] = useState<string>(() =>
+    initialQuizzes
+      ? pickInitialQuizId(initialQuizzes, initialQuizId, initialQuizId ?? '', appliedInitialQuizIdRef)
+      : (initialQuizId ?? ''),
+  );
 
   const fetchQuizzes = useCallback(async () => {
     setLoading(true);
@@ -35,21 +67,14 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
     try {
       const data = await quizApi.list();
       setQuizzes(data);
-      setSelectedQuizId((current) => {
-        if (
-          initialQuizId &&
-          appliedInitialQuizIdRef.current !== initialQuizId &&
-          data.some((q) => q.id === initialQuizId)
-        ) {
-          appliedInitialQuizIdRef.current = initialQuizId;
-          return initialQuizId;
-        }
-        if (current && data.some((q) => q.id === current && q.questionCount > 0)) {
-          return current;
-        }
-        return data.find((q) => q.questionCount > 0)?.id ?? data[0]?.id ?? '';
-      });
+      setSelectedQuizId((current) =>
+        pickInitialQuizId(data, initialQuizId, current, appliedInitialQuizIdRef),
+      );
     } catch (err) {
+      if (isAdminUnauthorizedError(err) && onUnauthorized) {
+        onUnauthorized();
+        return;
+      }
       setLoadError(
         extractApiErrorMessage(
           err,
@@ -59,9 +84,13 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
     } finally {
       setLoading(false);
     }
-  }, [initialQuizId]);
+  }, [initialQuizId, onUnauthorized]);
 
   useEffect(() => {
+    if (skippedInitialFetchRef.current) {
+      skippedInitialFetchRef.current = false;
+      return;
+    }
     void fetchQuizzes();
   }, [fetchQuizzes]);
 

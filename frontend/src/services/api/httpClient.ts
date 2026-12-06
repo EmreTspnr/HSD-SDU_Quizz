@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getAdminKey } from './adminAuth';
 
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 
@@ -17,6 +18,14 @@ export const httpClient = axios.create({
   },
 });
 
+httpClient.interceptors.request.use((config) => {
+  const adminKey = getAdminKey();
+  if (adminKey) {
+    config.headers.set('X-Admin-Key', adminKey);
+  }
+  return config;
+});
+
 export function extractApiErrorMessage(err: unknown, fallback: string): string {
   if (!axios.isAxiosError(err)) {
     return fallback;
@@ -32,6 +41,9 @@ export function extractApiErrorMessage(err: unknown, fallback: string): string {
   }
 
   const { status, data } = err.response;
+  if (status === 401) {
+    return 'Yönetici şifresi geçersiz veya eksik. Lütfen tekrar giriş yap.';
+  }
   const payload =
     data && typeof data === 'object'
       ? (data as { detail?: unknown; message?: unknown })

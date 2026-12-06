@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Tv } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
+import { isAdminUnauthorizedError } from '@/services/api/adminAuth';
 import { extractApiErrorMessage } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
-import { isOrganizerConfirmed, OrganizerGate } from '@/shared/ui';
+import {
+  isOrganizerConfirmed,
+  OrganizerGate,
+  resetOrganizerConfirmation,
+} from '@/shared/ui';
 import { QuizListView } from '../components/QuizListView';
 import { QuestionEditor } from '../components/QuestionEditor';
 import {
@@ -26,6 +31,7 @@ export function QuizBuilderPage() {
   const listBackTo = locationState?.from === '/host' ? '/host' : '/';
 
   const [organizerConfirmed, setOrganizerConfirmed] = useState(() => isOrganizerConfirmed());
+  const skipNextFetchRef = useRef(false);
   const [mode, setMode] = useState<'list' | 'editor'>('list');
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -41,6 +47,12 @@ export function QuizBuilderPage() {
   const [hasUnsupportedOptions, setHasUnsupportedOptions] = useState(false);
   const [unsupportedOptionWarning, setUnsupportedOptionWarning] = useState<string | null>(null);
 
+  const handleUnauthorized = useCallback(() => {
+    resetOrganizerConfirmation();
+    setOrganizerConfirmed(false);
+    setMode('list');
+  }, []);
+
   const fetchQuizzes = useCallback(async () => {
     setLoadingList(true);
     setListError(null);
@@ -48,15 +60,23 @@ export function QuizBuilderPage() {
       const data = await quizApi.list();
       setQuizzes(data);
     } catch (err) {
+      if (isAdminUnauthorizedError(err)) {
+        handleUnauthorized();
+        return;
+      }
       setListErrorTitle('Quiz listesi yüklenemedi');
       setListError(extractApiErrorMessage(err, 'Quiz listesi alınırken bir hata oluştu.'));
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [handleUnauthorized]);
 
   useEffect(() => {
     if (!organizerConfirmed) return;
+    if (skipNextFetchRef.current) {
+      skipNextFetchRef.current = false;
+      return;
+    }
     void fetchQuizzes();
   }, [fetchQuizzes, organizerConfirmed]);
 
@@ -83,6 +103,10 @@ export function QuizBuilderPage() {
       setEditorError(null);
       setMode('editor');
     } catch (err) {
+      if (isAdminUnauthorizedError(err)) {
+        handleUnauthorized();
+        return;
+      }
       setListErrorTitle('Quiz açılamadı');
       setListError(extractApiErrorMessage(err, 'Quiz detayları yüklenemedi.'));
     } finally {
@@ -98,6 +122,10 @@ export function QuizBuilderPage() {
       await quizApi.remove(quizId);
       setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
     } catch (err) {
+      if (isAdminUnauthorizedError(err)) {
+        handleUnauthorized();
+        return;
+      }
       setListErrorTitle('Quiz silinemedi');
       setListError(extractApiErrorMessage(err, 'Quiz silinemedi.'));
     } finally {
@@ -131,6 +159,10 @@ export function QuizBuilderPage() {
         : await quizApi.create(payload);
       savedId = saved.id;
     } catch (err) {
+      if (isAdminUnauthorizedError(err)) {
+        handleUnauthorized();
+        return;
+      }
       setEditorError(extractApiErrorMessage(err, 'Quiz kaydedilemedi. Lütfen tekrar dene.'));
       return;
     } finally {
@@ -181,7 +213,15 @@ export function QuizBuilderPage() {
         {!organizerConfirmed ? (
           <OrganizerGate
             areaName="Quiz Builder"
-            onConfirm={() => setOrganizerConfirmed(true)}
+            onConfirm={(prefetched) => {
+              if (prefetched) {
+                skipNextFetchRef.current = true;
+                setQuizzes(prefetched);
+                setLoadingList(false);
+                setListError(null);
+              }
+              setOrganizerConfirmed(true);
+            }}
           />
         ) : mode === 'list' ? (
           <QuizListView
