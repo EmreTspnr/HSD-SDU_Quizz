@@ -1,10 +1,10 @@
 import type { OptionId } from '@/shared/contracts';
 
 export const OPTION_COLORS: Record<OptionId, string> = {
-  A: 'bg-rose-600 hover:bg-rose-500 border-rose-400/40',
-  B: 'bg-sky-600 hover:bg-sky-500 border-sky-400/40',
-  C: 'bg-amber-500 hover:bg-amber-400 border-amber-300/40 text-slate-950',
-  D: 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400/40',
+  A: 'bg-rose-600 hover:bg-rose-500 border-rose-400/40 text-white',
+  B: 'bg-sky-600 hover:bg-sky-500 border-sky-400/40 text-white',
+  C: 'bg-amber-700 hover:bg-amber-600 border-amber-500/40 text-white',
+  D: 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400/40 text-white',
 };
 
 interface OptionTileProps {

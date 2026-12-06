@@ -6,7 +6,7 @@ import { goToNextQuestion } from '../services/hostSocket';
 const BAR_COLORS: Record<string, { fill: string; badge: string }> = {
   A: { fill: 'bg-rose-600', badge: 'bg-rose-600 text-white' },
   B: { fill: 'bg-sky-600', badge: 'bg-sky-600 text-white' },
-  C: { fill: 'bg-amber-500', badge: 'bg-amber-500 text-slate-950' },
+  C: { fill: 'bg-amber-700', badge: 'bg-amber-700 text-white' },
   D: { fill: 'bg-emerald-600', badge: 'bg-emerald-600 text-white' },
   E: { fill: 'bg-violet-600', badge: 'bg-violet-600 text-white' },
   F: { fill: 'bg-teal-600', badge: 'bg-teal-600 text-white' },

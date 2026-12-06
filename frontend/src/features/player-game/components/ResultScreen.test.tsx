@@ -83,4 +83,58 @@ describe('ResultScreen', () => {
     expect(answerRow('Senin cevabın')?.getByText('404')).toBeInTheDocument();
     expect(answerRow('Doğru cevap')?.getByText('200')).toBeInTheDocument();
   });
+
+  describe('şık rozeti renk tutarlılığı (R1)', () => {
+    it('C şıkkı hem seçilen hem doğru cevap satırında text-white ve bg-amber-700 ile görünür', () => {
+      store().applyRejoined(
+        rejoinedResult({
+          answeredOptionId: 'C',
+          questionEnded: {
+            questionIndex: QUESTION.questionIndex,
+            correctOptionId: 'C',
+            optionCounts: { A: 0, B: 0, C: 1, D: 0 },
+            leaderboard: [],
+          },
+          myResult: { isCorrect: true, earnedPoints: 900, totalScore: 1780, rank: 1, streak: 1 },
+        }),
+        TOKEN,
+      );
+      render(<ResultScreen />);
+
+      const selectedRow = answerRow('Senin cevabın');
+      expect(selectedRow).not.toBeNull();
+      const badgeC = selectedRow!.getByText('C', { selector: 'span[aria-hidden="true"]' });
+      expect(badgeC).toHaveClass('text-white', 'bg-amber-700');
+      expect(badgeC).not.toHaveClass('text-slate-950', 'bg-amber-500');
+    });
+
+    it('yanlış cevapta doğru cevap C şıkkıysa rozeti text-white ve bg-amber-700 taşır', () => {
+      store().applyRejoined(
+        rejoinedResult({
+          answeredOptionId: 'A',
+          questionEnded: {
+            questionIndex: QUESTION.questionIndex,
+            correctOptionId: 'C',
+            optionCounts: { A: 1, B: 0, C: 1, D: 0 },
+            leaderboard: [],
+          },
+          myResult: { isCorrect: false, earnedPoints: 0, totalScore: 880, rank: 2, streak: 0 },
+        }),
+        TOKEN,
+      );
+      render(<ResultScreen />);
+
+      const badgeA = answerRow('Senin cevabın')!.getByText('A', {
+        selector: 'span[aria-hidden="true"]',
+      });
+      const badgeC = answerRow('Doğru cevap')!.getByText('C', {
+        selector: 'span[aria-hidden="true"]',
+      });
+
+      expect(badgeA).toHaveClass('text-white');
+      expect(badgeA).not.toHaveClass('text-slate-950');
+      expect(badgeC).toHaveClass('text-white', 'bg-amber-700');
+      expect(badgeC).not.toHaveClass('text-slate-950', 'bg-amber-500');
+    });
+  });
 });

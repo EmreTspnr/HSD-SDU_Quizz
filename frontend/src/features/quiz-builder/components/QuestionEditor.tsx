@@ -37,8 +37,8 @@ const OPTION_ACCENT: Record<OptionId, { badge: string; border: string; ring: str
     ring: 'border-sky-400 bg-sky-950/35',
   },
   C: {
-    badge: 'bg-amber-500 text-slate-950',
-    border: 'border-amber-400/40 focus-within:border-amber-300',
+    badge: 'bg-amber-700 text-white',
+    border: 'border-amber-500/40 focus-within:border-amber-400',
     ring: 'border-amber-400 bg-amber-950/30',
   },
   D: {

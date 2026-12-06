@@ -129,10 +129,7 @@ function AnswerRow({ label, option }: { label: string; option: QuestionOption })
       <dt className="text-sm font-semibold text-slate-300">{label}</dt>
       <dd className="mt-2 flex items-center gap-3 text-lg font-bold text-slate-50">
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-black ${
-            // C (sarı) kendi koyu metin rengini OPTION_COLORS'tan alır
-            option.id === 'C' ? '' : 'text-white'
-          } ${OPTION_COLORS[option.id]}`}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-black text-white ${OPTION_COLORS[option.id]}`}
           aria-hidden="true"
         >
           {option.id}

@@ -7,7 +7,7 @@ import { endCurrentQuestion } from '../services/hostSocket';
 const PROJECTION_OPTION_COLORS: Record<string, string> = {
   A: 'bg-rose-600 border-rose-400/40 text-white',
   B: 'bg-sky-600 border-sky-400/40 text-white',
-  C: 'bg-amber-500 border-amber-300/40 text-slate-950',
+  C: 'bg-amber-700 border-amber-500/40 text-white',
   D: 'bg-emerald-600 border-emerald-400/40 text-white',
   E: 'bg-violet-600 border-violet-400/40 text-white',
   F: 'bg-teal-600 border-teal-400/40 text-white',

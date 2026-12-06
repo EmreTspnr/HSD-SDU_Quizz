@@ -5,7 +5,7 @@ import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import type { Player } from '@/shared/contracts';
 import { useHostStore } from '../store/useHostStore';
 import { resetHostedGame } from '../services/hostSocket';
-import { PodiumConfetti } from './PodiumConfetti';
+import { PodiumConfetti } from '@/shared/ui';
 
 interface PodiumSlot {
   rank: 1 | 2 | 3;

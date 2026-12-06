@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Trophy } from 'lucide-react';
+import { PodiumConfetti } from '@/shared/ui';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { leaveGame } from '../services/playerSocket';
 
@@ -24,6 +25,7 @@ export function FinalScreen() {
 
   return (
     <section aria-labelledby="final-heading">
+      {onPodium && <PodiumConfetti />}
       <h1
         id="final-heading"
         ref={headingRef}
