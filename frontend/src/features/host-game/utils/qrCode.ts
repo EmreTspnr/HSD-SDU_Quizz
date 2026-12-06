@@ -723,3 +723,12 @@ export function qrMatrixToSvgPath(matrix: QrMatrix, quietZone = 4): string {
 
   return segments.join('');
 }
+
+export function buildLobbyJoinUrl(origin: string, pin: string): string {
+  const cleanPin = pin.replace(/\s+/g, '');
+  const url = new URL('/play', origin);
+  if (/^\d{6}$/.test(cleanPin)) {
+    url.searchParams.set('pin', cleanPin);
+  }
+  return url.toString();
+}

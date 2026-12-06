@@ -3,6 +3,7 @@ import { Check, Copy, Loader2, Play, Users, Wifi } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { useHostStore } from '../store/useHostStore';
 import { resetHostedGame, startHostedGame } from '../services/hostSocket';
+import { buildLobbyJoinUrl } from '../utils/qrCode';
 import { LobbyQrCode } from './LobbyQrCode';
 
 function formatPin(pin: string): string {
@@ -34,6 +35,7 @@ export function HostLobbyScreen() {
   if (!pin) return null;
 
   const playUrl = `${window.location.origin}/play`;
+  const qrPlayUrl = buildLobbyJoinUrl(window.location.origin, pin);
   const isLocalhost =
     window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
@@ -178,7 +180,7 @@ export function HostLobbyScreen() {
           </div>
 
           <div className="mt-5 flex items-center gap-4 border-t border-slate-800 pt-5">
-            <LobbyQrCode url={playUrl} className="w-32 shrink-0 sm:w-36" />
+            <LobbyQrCode url={qrPlayUrl} className="w-32 shrink-0 sm:w-36" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-100">QR ile katıl</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-300">

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { joinRoom } from '../services/playerSocket';
@@ -21,11 +21,21 @@ function validateNickname(nickname: string): string | null {
 interface JoinFormProps {
   pin: string;
   onPinChange: (pin: string) => void;
+  nicknameFocusKey?: string | null;
 }
 
-export function JoinForm({ pin, onPinChange }: JoinFormProps) {
+export function JoinForm({ pin, onPinChange, nicknameFocusKey }: JoinFormProps) {
   const [nickname, setNickname] = useState('');
   const [showFieldErrors, setShowFieldErrors] = useState(false);
+  const nicknameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!nicknameFocusKey) return;
+    const input = nicknameInputRef.current;
+    if (input && !input.disabled) {
+      input.focus();
+    }
+  }, [nicknameFocusKey]);
 
   const joinStatus = usePlayerStore((state) => state.joinStatus);
   const joinError = usePlayerStore((state) => state.joinError);
@@ -108,6 +118,7 @@ export function JoinForm({ pin, onPinChange }: JoinFormProps) {
         </div>
         <input
           id="join-nickname"
+          ref={nicknameInputRef}
           type="text"
           value={nickname}
           onChange={(event) => handleNicknameChange(event.target.value)}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { JoinForm } from '../components/JoinForm';
@@ -11,6 +12,7 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { ReconnectingScreen } from '../components/ReconnectingScreen';
 import { ClosedScreen } from '../components/ClosedScreen';
 import { resumePlayerSession } from '../services/playerSocket';
+import { parsePinQueryParam } from '../utils/pinQuery';
 
 /** Resmi HSD logosu ve Quizz başlık kilidi */
 function HsdWordmark() {
@@ -43,20 +45,33 @@ export function PlayerGamePage() {
   const isClosed = usePlayerStore((state) => state.closedReason !== null);
   const pinSuggestion = usePlayerStore((state) => state.pinSuggestion);
   const consumePinSuggestion = usePlayerStore((state) => state.consumePinSuggestion);
-  // PIN taslağı sayfada tutulur ki dev aracı formu doldurabilsin
-  const [pinDraft, setPinDraft] = useState('');
+  const [searchParams] = useSearchParams();
+  const urlPin = parsePinQueryParam(searchParams);
+  // PIN taslağı sayfada tutulur ki QR parametresi veya dev aracı formu doldurabilsin
+  const [pinDraft, setPinDraft] = useState(() => urlPin ?? '');
+  const prevUrlPinRef = useRef(urlPin);
+
+  // URL'deki geçerli pin parametresi değişirse taslağı güncelle; diğer parametre değişimlerinde elle yazılanı koru
+  useEffect(() => {
+    if (urlPin !== prevUrlPinRef.current) {
+      prevUrlPinRef.current = urlPin;
+      setPinDraft(urlPin ?? '');
+    }
+  }, [urlPin]);
 
   // Sayfa yenilendiyse ya da sekme yeniden açıldıysa kayıtlı oyuna geri dön
   useEffect(() => {
     resumePlayerSession();
   }, []);
 
-  // Geri dönülemeyen oturumun PIN'i (oda hâlâ açık) forma hazır yazılsın
+  // Geri dönülemeyen oturumun PIN'i (oda hâlâ açık) forma hazır yazılsın; yeni taranan QR PIN'ini ezmesin
   useEffect(() => {
     if (!pinSuggestion) return;
-    setPinDraft(pinSuggestion);
+    if (!urlPin) {
+      setPinDraft(pinSuggestion);
+    }
     consumePinSuggestion();
-  }, [pinSuggestion, consumePinSuggestion]);
+  }, [pinSuggestion, consumePinSuggestion, urlPin]);
 
   const isJoined = phase !== 'IDLE';
   // Kayıtlı oturumla açıldı, henüz odaya geri dönülmedi
@@ -89,7 +104,9 @@ export function PlayerGamePage() {
           <ReconnectingScreen />
         ) : (
           <>
-            {phase === 'IDLE' && <JoinForm pin={pinDraft} onPinChange={setPinDraft} />}
+            {phase === 'IDLE' && (
+              <JoinForm pin={pinDraft} onPinChange={setPinDraft} nicknameFocusKey={urlPin} />
+            )}
             {phase === 'LOBBY' && <WaitingScreen />}
             {phase === 'QUESTION_ACTIVE' && <QuestionScreen key={questionIndex} />}
             {(phase === 'QUESTION_RESULT' || phase === 'LEADERBOARD') && <ResultScreen />}
