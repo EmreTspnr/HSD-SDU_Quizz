@@ -9,9 +9,6 @@ import { PlayerGamePage } from './PlayerGamePage';
 vi.mock('../services/playerSocket', () => ({
   joinRoom: vi.fn(),
   resumePlayerSession: vi.fn(),
-  createTestRoom: vi.fn(),
-  startTestGame: vi.fn(),
-  nextTestQuestion: vi.fn(),
   leaveGame: vi.fn(),
   submitAnswer: vi.fn(),
   isQuestionTimeUp: vi.fn(() => false),

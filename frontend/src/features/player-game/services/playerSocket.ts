@@ -24,8 +24,8 @@ import {
  * - Burada asla disconnect çağrılmaz. Bağlantı koparsa (ya da sayfa yenilenirse) her
  *   `connect` olayında kayıtlı oturumla player:rejoin_room gönderilir.
  * - Dinleyiciler yalnızca usePlayerStore action'larını çağırır; UI store'u okur.
- * - Odayı açan socket da oda yayınlarını (game:*) alır. Oyuncu olayları yalnızca bu
- *   sekme gerçekten oyuncu olarak katıldıysa işlenir; dev host durumu ayrıca izlenir.
+ * - Oda yayınları (game:*) host socket'ine de gider (ör. aynı sekmede /host'tan /play'e
+ *   geçilirse). Oyuncu olayları yalnızca bu sekme gerçekten oyuncu olarak katıldıysa işlenir.
  */
 
 /** Sunucudan yanıt gelmezse kullanıcıyı sonsuz beklemede bırakmamak için */
@@ -59,7 +59,7 @@ interface ReconnectSocket {
 }
 const reconnectSocket = gameSocket as unknown as ReconnectSocket;
 
-type PendingAction = 'join' | 'rejoin' | 'submitAnswer' | 'createTestRoom' | 'hostAction';
+type PendingAction = 'join' | 'rejoin' | 'submitAnswer';
 
 let unsubscribers: Array<() => void> = [];
 /**
@@ -109,11 +109,6 @@ function currentSession(): PlayerSession | null {
   const { pin, reconnectToken } = store();
   if (pin && reconnectToken) return { pin, reconnectToken };
   return resumeSession;
-}
-
-/** Bu sekme (dev modunda) bir test odasının host'u mu? */
-function isDevHost() {
-  return import.meta.env.DEV && store().devTestRoom.pin !== null;
 }
 
 /** Yerel geri sayıma göre süre doldu mu? (Son söz yine sunucunun) */
@@ -224,7 +219,7 @@ function ensurePlayerSocket() {
 
     gameSocket.onLifecycle('disconnect', (reason) => {
       lastReconnectActivity = Date.now();
-      // Kopan bağlantıyla gönderilen istekler (cevap, host aksiyonu) yanıtsız kalır;
+      // Kopan bağlantıyla gönderilen cevap yanıtsız kalır;
       // durumun doğrusunu player:rejoined getirecek. Katılma isteği kendi süresiyle düşer.
       if (pendingAction !== 'join') settlePending();
       clearRejoinRetry();
@@ -245,12 +240,10 @@ function ensurePlayerSocket() {
     }),
 
     reconnectSocket.on(SOCKET_EVENTS.ROOM_CLOSED, (payload) => {
-      if (store().pin === payload.pin) {
-        settlePending();
-        forgetSession();
-        store().closeRoom(payload.reason);
-      }
-      if (import.meta.env.DEV) store().setTestRoomClosed(payload.pin);
+      if (store().pin !== payload.pin) return;
+      settlePending();
+      forgetSession();
+      store().closeRoom(payload.reason);
     }),
 
     /* ---------------- Lobi ---------------- */
@@ -263,9 +256,6 @@ function ensurePlayerSocket() {
 
     gameSocket.on(SOCKET_EVENTS.ROOM_PLAYERS_UPDATED, (payload) => {
       store().setPlayerCount(payload.pin, payload.players.length);
-      if (import.meta.env.DEV) {
-        store().setTestRoomPlayerCount(payload.pin, payload.players.length);
-      }
     }),
 
     gameSocket.on(SOCKET_EVENTS.ROOM_ERROR, (payload) => {
@@ -275,10 +265,6 @@ function ensurePlayerSocket() {
       switch (action) {
         case 'rejoin':
           handleRejoinError(payload);
-          break;
-        case 'createTestRoom':
-        case 'hostAction':
-          store().setTestRoomError(payload.message);
           break;
         case 'submitAnswer':
           store().setAnswerRejected(payload.message);
@@ -295,9 +281,7 @@ function ensurePlayerSocket() {
     /* ---------------- Oyun ---------------- */
 
     gameSocket.on(SOCKET_EVENTS.GAME_QUESTION_STARTED, (payload) => {
-      settlePending('hostAction');
       if (isPlayerInGame()) store().startQuestion(payload);
-      if (isDevHost()) store().setTestRoomQuestionStarted(payload);
     }),
 
     gameSocket.on(SOCKET_EVENTS.PLAYER_ANSWER_ACK, (payload) => {
@@ -309,7 +293,6 @@ function ensurePlayerSocket() {
       // Cevap onayı gelmeden soru bittiyse bekleyen cevabı kapat
       settlePending('submitAnswer');
       if (isPlayerInGame()) store().endQuestion(payload);
-      if (isDevHost()) store().setTestRoomQuestionEnded();
     }),
 
     gameSocket.on(SOCKET_EVENTS.PLAYER_QUESTION_RESULT, (payload) => {
@@ -317,20 +300,7 @@ function ensurePlayerSocket() {
     }),
 
     gameSocket.on(SOCKET_EVENTS.GAME_FINISHED, (payload) => {
-      settlePending('hostAction');
       if (isPlayerInGame()) store().finishGame(payload);
-      if (isDevHost()) store().setTestRoomFinished();
-    }),
-
-    /* ---------------- Sadece dev test odası (host'a özel event'ler) ---------------- */
-
-    gameSocket.on(SOCKET_EVENTS.ROOM_CREATED, (payload) => {
-      settlePending('createTestRoom');
-      if (import.meta.env.DEV) store().setTestRoomCreated(payload);
-    }),
-
-    gameSocket.on(SOCKET_EVENTS.GAME_ANSWER_RECEIVED, (payload) => {
-      if (isDevHost()) store().setTestRoomAnswers(payload);
     }),
   ];
 }
@@ -393,39 +363,6 @@ export function submitAnswer(optionId: OptionId) {
     questionIndex: currentQuestion.questionIndex,
     optionId,
   });
-}
-
-/* ============ Sadece geliştirme modu: host ekranı olmadan test ============ */
-
-const HOST_TIMEOUT_MESSAGE = 'Backend yanıt vermedi. localhost:8000 çalışıyor mu?';
-
-export function createTestRoom(quizId = 'quiz_01') {
-  if (!import.meta.env.DEV) return;
-  ensurePlayerSocket();
-  store().startCreatingTestRoom();
-  startPending('createTestRoom', () => store().setTestRoomError(HOST_TIMEOUT_MESSAGE));
-  gameSocket.emit(SOCKET_EVENTS.HOST_CREATE_ROOM, { quizId });
-}
-
-function emitHostAction(
-  event: typeof SOCKET_EVENTS.HOST_START_GAME | typeof SOCKET_EVENTS.HOST_NEXT_QUESTION,
-) {
-  const { pin } = store().devTestRoom;
-  if (!import.meta.env.DEV || !pin) return;
-  store().setTestRoomBusy();
-  startPending('hostAction', () => store().setTestRoomError(HOST_TIMEOUT_MESSAGE));
-  gameSocket.emit(event, { pin });
-}
-
-export function startTestGame() {
-  if (store().devTestRoom.status !== 'lobby') return;
-  emitHostAction(SOCKET_EVENTS.HOST_START_GAME);
-}
-
-/** Backend bunu yalnızca soru sonucu gösterilirken kabul eder; son sorudan sonra oyunu bitirir */
-export function nextTestQuestion() {
-  if (store().devTestRoom.status !== 'result') return;
-  emitHostAction(SOCKET_EVENTS.HOST_NEXT_QUESTION);
 }
 
 // Vite HMR bu modülü yeniden yüklediğinde eski dinleyicileri sök, çift kayıt olmasın

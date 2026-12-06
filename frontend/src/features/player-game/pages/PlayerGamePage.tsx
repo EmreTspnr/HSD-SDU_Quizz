@@ -7,7 +7,6 @@ import { WaitingScreen } from '../components/WaitingScreen';
 import { QuestionScreen } from '../components/QuestionScreen';
 import { ResultScreen } from '../components/ResultScreen';
 import { FinalScreen } from '../components/FinalScreen';
-import { DevTestRoom } from '../components/DevTestRoom';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { ReconnectingScreen } from '../components/ReconnectingScreen';
 import { ClosedScreen } from '../components/ClosedScreen';
@@ -40,14 +39,13 @@ export function PlayerGamePage() {
   const phase = usePlayerStore((state) => state.phase);
   const nickname = usePlayerStore((state) => state.nickname);
   const questionIndex = usePlayerStore((state) => state.currentQuestion?.questionIndex);
-  const hasDevRoom = usePlayerStore((state) => state.devTestRoom.pin !== null);
   const connection = usePlayerStore((state) => state.connection);
   const isClosed = usePlayerStore((state) => state.closedReason !== null);
   const pinSuggestion = usePlayerStore((state) => state.pinSuggestion);
   const consumePinSuggestion = usePlayerStore((state) => state.consumePinSuggestion);
   const [searchParams] = useSearchParams();
   const urlPin = parsePinQueryParam(searchParams);
-  // PIN taslağı sayfada tutulur ki QR parametresi veya dev aracı formu doldurabilsin
+  // PIN taslağı sayfada tutulur ki QR parametresi veya geri dönülemeyen oturumun PIN'i forma yazılabilsin
   const [pinDraft, setPinDraft] = useState(() => urlPin ?? '');
   const prevUrlPinRef = useRef(urlPin);
 
@@ -76,13 +74,6 @@ export function PlayerGamePage() {
   const isJoined = phase !== 'IDLE';
   // Kayıtlı oturumla açıldı, henüz odaya geri dönülmedi
   const isResuming = phase === 'IDLE' && connection !== 'online';
-  const showDevTools =
-    import.meta.env.DEV && !isResuming && !isClosed && (!isJoined || hasDevRoom);
-  // Bu sekme test odasının host'u ve oyuncu değilse kontroller formun üstünde dursun
-  const devToolsFirst = showDevTools && hasDevRoom && !isJoined;
-  const devTools = showDevTools && (
-    <DevTestRoom onUsePin={setPinDraft} canUsePin={phase === 'IDLE'} />
-  );
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col px-5 pt-6 pb-10 caret-hsd-bright selection:bg-hsd/60 selection:text-white">
@@ -92,8 +83,6 @@ export function PlayerGamePage() {
           <p className="min-w-0 truncate text-sm font-semibold text-slate-300">{nickname}</p>
         )}
       </header>
-
-      {devToolsFirst && <div className="pt-8">{devTools}</div>}
 
       {isJoined && <ConnectionBanner />}
 
@@ -114,8 +103,6 @@ export function PlayerGamePage() {
           </>
         )}
       </div>
-
-      {showDevTools && !devToolsFirst && <div className="mt-auto pt-12">{devTools}</div>}
     </main>
   );
 }
