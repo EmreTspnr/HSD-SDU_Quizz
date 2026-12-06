@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Tv } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { extractApiErrorMessage } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
+import { isOrganizerConfirmed, OrganizerGate } from '@/shared/ui';
 import { QuizListView } from '../components/QuizListView';
 import { QuestionEditor } from '../components/QuestionEditor';
 import {
@@ -20,7 +21,11 @@ import {
  */
 export function QuizBuilderPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as { from?: string } | null;
+  const listBackTo = locationState?.from === '/host' ? '/host' : '/';
 
+  const [organizerConfirmed, setOrganizerConfirmed] = useState(() => isOrganizerConfirmed());
   const [mode, setMode] = useState<'list' | 'editor'>('list');
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -51,8 +56,9 @@ export function QuizBuilderPage() {
   }, []);
 
   useEffect(() => {
+    if (!organizerConfirmed) return;
     void fetchQuizzes();
-  }, [fetchQuizzes]);
+  }, [fetchQuizzes, organizerConfirmed]);
 
   const handleCreateNew = () => {
     setDraft(createEmptyQuizDraft());
@@ -159,18 +165,25 @@ export function QuizBuilderPage() {
             <span className="tracking-tight text-slate-100">Quizz</span>
           </Link>
 
-          <Link
-            to="/host"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-100"
-          >
-            <Tv className="h-3.5 w-3.5 text-hsd-bright" aria-hidden="true" />
-            Host Ekranı
-          </Link>
+          {organizerConfirmed && (
+            <Link
+              to="/host"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-100"
+            >
+              <Tv className="h-3.5 w-3.5 text-hsd-bright" aria-hidden="true" />
+              Host Ekranı
+            </Link>
+          )}
         </div>
       </header>
 
       <main className="px-4 py-6 sm:px-5 sm:py-10">
-        {mode === 'list' ? (
+        {!organizerConfirmed ? (
+          <OrganizerGate
+            areaName="Quiz Builder"
+            onConfirm={() => setOrganizerConfirmed(true)}
+          />
+        ) : mode === 'list' ? (
           <QuizListView
             quizzes={quizzes}
             loading={loadingList}
@@ -178,6 +191,7 @@ export function QuizBuilderPage() {
             error={listError}
             errorTitle={listErrorTitle}
             deletingId={deletingId}
+            backTo={listBackTo}
             onRefresh={() => void fetchQuizzes()}
             onCreateNew={handleCreateNew}
             onEdit={(id) => void handleEdit(id)}

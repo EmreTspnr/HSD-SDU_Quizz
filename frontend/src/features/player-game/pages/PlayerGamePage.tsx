@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
+import { BackButton } from '@/shared/ui';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { JoinForm } from '../components/JoinForm';
 import { WaitingScreen } from '../components/WaitingScreen';
@@ -10,7 +11,7 @@ import { FinalScreen } from '../components/FinalScreen';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { ReconnectingScreen } from '../components/ReconnectingScreen';
 import { ClosedScreen } from '../components/ClosedScreen';
-import { resumePlayerSession } from '../services/playerSocket';
+import { leaveGame, resumePlayerSession } from '../services/playerSocket';
 import { parsePinQueryParam } from '../utils/pinQuery';
 
 /** Resmi HSD logosu ve Quizz başlık kilidi */
@@ -79,9 +80,11 @@ export function PlayerGamePage() {
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col px-5 pt-6 pb-10 caret-hsd-bright selection:bg-hsd/60 selection:text-white">
       <header className="flex items-center justify-between gap-4">
         <HsdWordmark />
-        {isJoined && phase !== 'LOBBY' && (
+        {isJoined && phase !== 'LOBBY' && phase !== 'GAME_OVER' && !isClosed && (
           <p className="min-w-0 truncate text-sm font-semibold text-slate-300">{nickname}</p>
         )}
+        {phase === 'IDLE' && !isResuming && !isClosed && <BackButton to="/" />}
+        {(isClosed || phase === 'GAME_OVER') && <BackButton to="/" onClick={leaveGame} />}
       </header>
 
       {isJoined && <ConnectionBanner />}

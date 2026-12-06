@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { QuizSummary } from '@/shared/contracts';
+import { BackButton } from '@/shared/ui';
 
 interface QuizListViewProps {
   quizzes: QuizSummary[];
@@ -18,6 +19,7 @@ interface QuizListViewProps {
   error: string | null;
   errorTitle?: string;
   deletingId: string | null;
+  backTo?: string;
   onRefresh: () => void;
   onCreateNew: () => void;
   onEdit: (quizId: string) => void;
@@ -32,6 +34,7 @@ export function QuizListView({
   error,
   errorTitle = 'İşlem tamamlanamadı',
   deletingId,
+  backTo = '/',
   onRefresh,
   onCreateNew,
   onEdit,
@@ -43,6 +46,10 @@ export function QuizListView({
 
   return (
     <section aria-labelledby="builder-list-heading" className="mx-auto w-full max-w-5xl">
+      <div className="mb-5">
+        <BackButton to={backTo} />
+      </div>
+
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1
