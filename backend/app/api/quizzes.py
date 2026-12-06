@@ -1,9 +1,14 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
+from app.core.deps import require_admin
 from app.schemas.quiz import QuizIn, QuizOut, QuizSummary
 from app.services import quiz_service
 
-router = APIRouter(prefix="/quizzes", tags=["quizzes"])
+router = APIRouter(
+    prefix="/quizzes",
+    tags=["quizzes"],
+    dependencies=[Depends(require_admin)],
+)
 
 
 @router.get("", response_model=list[QuizSummary])
