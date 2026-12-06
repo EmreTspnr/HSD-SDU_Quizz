@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import {
   AlertCircle,
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   Check,
   Clock,
@@ -15,6 +14,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import type { OptionId } from '@/shared/contracts';
+import { BackButton } from '@/shared/ui';
 import {
   createEmptyQuestion,
   DURATION_PRESETS,
@@ -132,14 +132,7 @@ export function QuestionEditor({
       {/* Üst aksiyon çubuğu */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-5">
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3.5 text-sm font-semibold text-slate-200 transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-100"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Quizler
-          </button>
+          <BackButton onClick={onBack} />
           <h1
             id="editor-heading"
             className="text-xl font-black tracking-[-0.02em] text-slate-50 sm:text-2xl"

@@ -4,10 +4,12 @@ import {
   AlertCircle,
   Check,
   Loader2,
+  PenSquare,
   Play,
   Plus,
   RefreshCw,
 } from 'lucide-react';
+import { BackButton } from '@/shared/ui';
 import { extractApiErrorMessage } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
@@ -79,6 +81,10 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
 
   return (
     <section aria-labelledby="host-setup-heading" className="mx-auto w-full max-w-4xl">
+      <div className="mb-5">
+        <BackButton to="/" />
+      </div>
+
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1
@@ -108,10 +114,11 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
 
           <Link
             to="/builder"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 text-sm font-semibold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-100"
+            state={{ from: '/host' }}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 text-sm font-semibold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hsd-bright"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Yeni Quiz Yaz
+            <PenSquare className="h-4 w-4 text-hsd-bright" aria-hidden="true" />
+            Quizleri Düzenle
           </Link>
         </div>
       </div>
@@ -209,6 +216,7 @@ export function HostSetupScreen({ initialQuizId }: HostSetupScreenProps) {
             </p>
             <Link
               to="/builder"
+              state={{ from: '/host' }}
               className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-hsd px-5 text-sm font-bold text-white transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />

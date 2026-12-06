@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, PenSquare, RotateCcw, X } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
+import { OrganizerGate, isOrganizerConfirmed } from '@/shared/ui';
 import { resetHostedGame } from '../services/hostSocket';
 import { useHostStore } from '../store/useHostStore';
 import { HostSetupScreen } from '../components/HostSetupScreen';
@@ -24,6 +25,7 @@ export function HostGamePage() {
   const setError = useHostStore((state) => state.setError);
   const questionIndex = useHostStore((state) => state.currentQuestion?.questionIndex);
   const prevQuizIdRef = useRef<string | null>(initialQuizId);
+  const [organizerConfirmed, setOrganizerConfirmed] = useState(() => isOrganizerConfirmed());
 
   useEffect(() => {
     if (useHostStore.getState().phase === 'GAME_OVER') {
@@ -75,13 +77,14 @@ export function HostGamePage() {
               </span>
             )}
 
-            {phase === 'IDLE' && (
+            {phase === 'IDLE' && organizerConfirmed && (
               <Link
                 to="/builder"
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-100"
+                state={{ from: '/host' }}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hsd-bright"
               >
                 <PenSquare className="h-3.5 w-3.5 text-hsd-bright" aria-hidden="true" />
-                Quiz Oluşturucu
+                Quizleri Düzenle
               </Link>
             )}
           </div>
@@ -123,7 +126,12 @@ export function HostGamePage() {
           </div>
         )}
 
-        {phase === 'IDLE' && <HostSetupScreen initialQuizId={initialQuizId} />}
+        {phase === 'IDLE' &&
+          (organizerConfirmed ? (
+            <HostSetupScreen initialQuizId={initialQuizId} />
+          ) : (
+            <OrganizerGate areaName="Host" onConfirm={() => setOrganizerConfirmed(true)} />
+          ))}
         {phase === 'LOBBY' && <HostLobbyScreen />}
         {phase === 'QUESTION_ACTIVE' && <HostQuestionScreen key={questionIndex} />}
         {(phase === 'QUESTION_RESULT' || phase === 'LEADERBOARD') && <HostResultScreen />}

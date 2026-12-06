@@ -20,7 +20,7 @@ export class SocketIOGameClient implements IGameSocket {
       transports: ['websocket', 'polling'],
       autoConnect: true,
       reconnection: true,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: Infinity,
     });
   }
 

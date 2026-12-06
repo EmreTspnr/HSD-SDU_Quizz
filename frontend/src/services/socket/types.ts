@@ -7,9 +7,12 @@ import type {
   PlayerJoinedPayload,
   PlayerJoinRoomPayload,
   PlayerQuestionResultPayload,
+  PlayerRejoinedPayload,
+  PlayerRejoinRoomPayload,
   PlayerSubmitAnswerPayload,
   QuestionEndedPayload,
   QuestionStartedPayload,
+  RoomClosedPayload,
   RoomCreatedPayload,
   RoomErrorPayload,
   RoomPlayersUpdatedPayload,
@@ -27,6 +30,8 @@ export interface ServerToClientEvents {
   [SOCKET_EVENTS.PLAYER_QUESTION_RESULT]: (payload: PlayerQuestionResultPayload) => void;
   [SOCKET_EVENTS.GAME_FINISHED]: (payload: GameFinishedPayload) => void;
   [SOCKET_EVENTS.ROOM_ERROR]: (payload: RoomErrorPayload) => void;
+  [SOCKET_EVENTS.PLAYER_REJOINED]: (payload: PlayerRejoinedPayload) => void;
+  [SOCKET_EVENTS.ROOM_CLOSED]: (payload: RoomClosedPayload) => void;
 }
 
 export interface ClientToServerEvents {
@@ -36,6 +41,7 @@ export interface ClientToServerEvents {
   [SOCKET_EVENTS.HOST_END_QUESTION]: (payload: HostRoomActionPayload) => void;
   [SOCKET_EVENTS.PLAYER_JOIN_ROOM]: (payload: PlayerJoinRoomPayload) => void;
   [SOCKET_EVENTS.PLAYER_SUBMIT_ANSWER]: (payload: PlayerSubmitAnswerPayload) => void;
+  [SOCKET_EVENTS.PLAYER_REJOIN_ROOM]: (payload: PlayerRejoinRoomPayload) => void;
 }
 
 export type SocketLifecycleEvent = 'connect' | 'disconnect' | 'connect_error';

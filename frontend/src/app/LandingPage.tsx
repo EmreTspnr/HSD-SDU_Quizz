@@ -137,7 +137,7 @@ export function LandingPage() {
                   Host
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-                  Oda aç, PIN paylaş ve canlı yarışmayı yönet.
+                  Etkinlik yöneticisi için: oda aç, PIN paylaş ve canlı yarışmayı yönet.
                 </p>
               </div>
             </Link>
@@ -161,7 +161,7 @@ export function LandingPage() {
                   Quiz Builder
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-                  Soru seti oluştur, düzenle ve başlat.
+                  Etkinlik yöneticisi için: soru seti oluştur, düzenle ve başlat.
                 </p>
               </div>
             </Link>
