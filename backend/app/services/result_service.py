@@ -22,7 +22,13 @@ async def save_game_result(pin: str, quiz_id: str, leaderboard: list[dict]) -> G
     quiz = await quiz_service.get_quiz(quiz_id)
 
     players = [
-        {"rank": rank, "nickname": entry.nickname, "score": entry.score, "streak": entry.streak}
+        {
+            "rank": rank,
+            "player_id": entry.id,
+            "nickname": entry.nickname,
+            "score": entry.score,
+            "streak": entry.streak,
+        }
         for rank, entry in enumerate(entries, start=1)
     ]
     doc = {

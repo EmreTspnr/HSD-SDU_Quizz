@@ -16,6 +16,7 @@ class LeaderboardEntryIn(CamelModel):
 
 class PlayerResultOut(CamelModel):
     rank: int
+    player_id: str | None = None
     nickname: str
     score: int
     streak: int

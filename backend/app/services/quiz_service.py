@@ -7,7 +7,10 @@ from app.schemas.quiz import QuizIn, QuizOut, QuizSummary
 
 def _new_quiz_id() -> str:
     return f"quiz_{uuid4().hex[:8]}"
-
+def _now() -> datetime:
+    """MongoDB tarihleri milisaniye hassasiyetinde saklar; aynı değeri baştan kullan."""
+    now = datetime.now(timezone.utc)
+    return now.replace(microsecond=now.microsecond // 1000 * 1000)
 
 def _to_quiz_out(doc: dict) -> QuizOut:
     # MongoDB'deki "_id" alanını API'deki "id" alanına çeviriyoruz
@@ -37,7 +40,7 @@ async def get_quiz(quiz_id: str) -> QuizOut | None:
 
 
 async def create_quiz(data: QuizIn) -> QuizOut:
-    now = datetime.now(timezone.utc)
+    now = _now()
     doc = data.model_dump()
     doc["_id"] = _new_quiz_id()
     doc["created_at"] = now
@@ -48,7 +51,7 @@ async def create_quiz(data: QuizIn) -> QuizOut:
 
 async def update_quiz(quiz_id: str, data: QuizIn) -> QuizOut | None:
     changes = data.model_dump()
-    changes["updated_at"] = datetime.now(timezone.utc)
+    changes["updated_at"] = _now()
     result = await db.quizzes.update_one({"_id": quiz_id}, {"$set": changes})
     if result.matched_count == 0:
         return None
