@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { BackButton } from '@/shared/ui';
-import { isAdminUnauthorizedError } from '@/services/api/adminAuth';
+import { isAdminAuthFailureError } from '@/services/api/adminAuth';
 import { extractApiErrorMessage } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
@@ -19,8 +19,9 @@ import { useHostStore } from '../store/useHostStore';
 
 interface HostSetupScreenProps {
   initialQuizId: string | null;
-  initialQuizzes?: QuizSummary[];
   onUnauthorized?: () => void;
+  onOpenBuilder?: () => void;
+  backTo?: string;
 }
 
 function pickInitialQuizId(
@@ -45,21 +46,17 @@ function pickInitialQuizId(
 
 export function HostSetupScreen({
   initialQuizId,
-  initialQuizzes,
   onUnauthorized,
+  onOpenBuilder,
+  backTo = '/',
 }: HostSetupScreenProps) {
   const isBusy = useHostStore((state) => state.isBusy);
   const setHostError = useHostStore((state) => state.setError);
   const appliedInitialQuizIdRef = useRef<string | null>(null);
-  const skippedInitialFetchRef = useRef(Boolean(initialQuizzes));
-  const [quizzes, setQuizzes] = useState<QuizSummary[]>(() => initialQuizzes ?? []);
-  const [loading, setLoading] = useState(() => !initialQuizzes);
+  const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedQuizId, setSelectedQuizId] = useState<string>(() =>
-    initialQuizzes
-      ? pickInitialQuizId(initialQuizzes, initialQuizId, initialQuizId ?? '', appliedInitialQuizIdRef)
-      : (initialQuizId ?? ''),
-  );
+  const [selectedQuizId, setSelectedQuizId] = useState<string>(initialQuizId ?? '');
 
   const fetchQuizzes = useCallback(async () => {
     setLoading(true);
@@ -71,7 +68,7 @@ export function HostSetupScreen({
         pickInitialQuizId(data, initialQuizId, current, appliedInitialQuizIdRef),
       );
     } catch (err) {
-      if (isAdminUnauthorizedError(err) && onUnauthorized) {
+      if (isAdminAuthFailureError(err) && onUnauthorized) {
         onUnauthorized();
         return;
       }
@@ -87,10 +84,6 @@ export function HostSetupScreen({
   }, [initialQuizId, onUnauthorized]);
 
   useEffect(() => {
-    if (skippedInitialFetchRef.current) {
-      skippedInitialFetchRef.current = false;
-      return;
-    }
     void fetchQuizzes();
   }, [fetchQuizzes]);
 
@@ -111,7 +104,7 @@ export function HostSetupScreen({
   return (
     <section aria-labelledby="host-setup-heading" className="mx-auto w-full max-w-4xl">
       <div className="mb-5">
-        <BackButton to="/" />
+        <BackButton to={backTo} />
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -141,14 +134,25 @@ export function HostSetupScreen({
             Yenile
           </button>
 
-          <Link
-            to="/builder"
-            state={{ from: '/host' }}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 text-sm font-semibold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hsd-bright"
-          >
-            <PenSquare className="h-4 w-4 text-hsd-bright" aria-hidden="true" />
-            Quizleri Düzenle
-          </Link>
+          {onOpenBuilder ? (
+            <button
+              type="button"
+              onClick={onOpenBuilder}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 text-sm font-semibold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hsd-bright"
+            >
+              <PenSquare className="h-4 w-4 text-hsd-bright" aria-hidden="true" />
+              Quizleri Düzenle
+            </button>
+          ) : (
+            <Link
+              to="/builder"
+              state={{ from: '/host' }}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 text-sm font-semibold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hsd-bright"
+            >
+              <PenSquare className="h-4 w-4 text-hsd-bright" aria-hidden="true" />
+              Quizleri Düzenle
+            </Link>
+          )}
         </div>
       </div>
 
@@ -243,14 +247,25 @@ export function HostSetupScreen({
             <p className="mt-1 text-sm text-slate-400">
               Yarışma odası açmak için önce sorularıyla birlikte bir quiz oluştur.
             </p>
-            <Link
-              to="/builder"
-              state={{ from: '/host' }}
-              className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-hsd px-5 text-sm font-bold text-white transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              İlk Quizi Oluştur
-            </Link>
+            {onOpenBuilder ? (
+              <button
+                type="button"
+                onClick={onOpenBuilder}
+                className="mt-5 inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-hsd px-5 text-sm font-bold text-white transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                İlk Quizi Oluştur
+              </button>
+            ) : (
+              <Link
+                to="/builder"
+                state={{ from: '/host' }}
+                className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-hsd px-5 text-sm font-bold text-white transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                İlk Quizi Oluştur
+              </Link>
+            )}
           </div>
         ) : null}
       </div>

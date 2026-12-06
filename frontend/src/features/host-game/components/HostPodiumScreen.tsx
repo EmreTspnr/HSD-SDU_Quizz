@@ -15,7 +15,11 @@ interface PodiumSlot {
   surfaceClass: string;
 }
 
-export function HostPodiumScreen() {
+interface HostPodiumScreenProps {
+  onReturnToBuilder?: () => void;
+}
+
+export function HostPodiumScreen({ onReturnToBuilder }: HostPodiumScreenProps = {}) {
   const finalResult = useHostStore((state) => state.finalResult);
   const quizTitle = useHostStore((state) => state.quizTitle);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -162,13 +166,26 @@ export function HostPodiumScreen() {
           Yeni Oyun Aç
         </button>
 
-        <Link
-          to="/builder"
-          onClick={resetHostedGame}
-          className="inline-flex h-13 items-center rounded-xl border-2 border-slate-700 bg-slate-900 px-6 text-base font-bold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-100"
-        >
-          Quizlere Dön
-        </Link>
+        {onReturnToBuilder ? (
+          <button
+            type="button"
+            onClick={() => {
+              resetHostedGame();
+              onReturnToBuilder();
+            }}
+            className="inline-flex h-13 cursor-pointer items-center rounded-xl border-2 border-slate-700 bg-slate-900 px-6 text-base font-bold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-100"
+          >
+            Quizlere Dön
+          </button>
+        ) : (
+          <Link
+            to="/builder"
+            onClick={resetHostedGame}
+            className="inline-flex h-13 items-center rounded-xl border-2 border-slate-700 bg-slate-900 px-6 text-base font-bold text-slate-100 transition-colors hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-100"
+          >
+            Quizlere Dön
+          </Link>
+        )}
       </div>
     </section>
   );

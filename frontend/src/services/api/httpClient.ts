@@ -20,7 +20,7 @@ export const httpClient = axios.create({
 
 httpClient.interceptors.request.use((config) => {
   const adminKey = getAdminKey();
-  if (adminKey) {
+  if (adminKey && !config.headers.has('X-Admin-Key')) {
     config.headers.set('X-Admin-Key', adminKey);
   }
   return config;

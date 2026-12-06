@@ -2,6 +2,7 @@ import socketio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.admin import router as admin_router
 from app.api.quizzes import router as quizzes_router
 from app.core.config import settings
 from app.sockets.game_events import register_socket_events
@@ -22,6 +23,7 @@ async def health_check():
     return {"status": "ok"}
 
 
+fastapi_app.include_router(admin_router, prefix="/api/v1")
 fastapi_app.include_router(quizzes_router, prefix="/api/v1")
 
 sio = socketio.AsyncServer(

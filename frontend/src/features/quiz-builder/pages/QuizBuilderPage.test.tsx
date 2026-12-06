@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HostGamePage } from '@/features/host-game/pages/HostGamePage';
 import { useHostStore } from '@/features/host-game/store/useHostStore';
+import { getAdminKey } from '@/services/api/adminAuth';
 import { quizApi } from '@/services/api/quizApi';
 import type { Quiz, QuizSummary } from '@/shared/contracts';
 import { confirmOrganizerAccess, isOrganizerConfirmed, resetOrganizerConfirmation } from '@/shared/ui';
@@ -12,6 +13,7 @@ import { QuizBuilderPage } from './QuizBuilderPage';
 vi.mock('@/services/api/quizApi', () => ({
   quizApi: {
     health: vi.fn(),
+    verifyAdmin: vi.fn(),
     list: vi.fn(),
     getById: vi.fn(),
     create: vi.fn(),
@@ -80,12 +82,21 @@ function renderBuilderRoutes(
   );
 }
 
+async function authenticateOnGate(
+  user: ReturnType<typeof userEvent.setup>,
+  password = 'hsd-secret-2026',
+) {
+  await user.type(screen.getByLabelText('Yönetici şifresi'), password);
+  await user.click(screen.getByRole('button', { name: 'Yöneticiyim, Devam Et' }));
+}
+
 describe('QuizBuilderPage', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     resetOrganizerConfirmation();
     useHostStore.getState().reset();
     vi.clearAllMocks();
+    vi.mocked(quizApi.verifyAdmin).mockResolvedValue({ authenticated: true });
     vi.mocked(quizApi.list).mockResolvedValue(MOCK_QUIZZES);
     vi.mocked(quizApi.getById).mockResolvedValue(MOCK_QUIZ_DETAIL);
   });
@@ -117,13 +128,28 @@ describe('QuizBuilderPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('immediately triggers quizApi.list() and renders loaded QuizListView when clicking "Yöneticiyim, Devam Et"', async () => {
+  it('rejects empty password on /builder without calling verifyAdmin or quizApi.list()', async () => {
     const user = userEvent.setup();
     renderBuilderRoutes('/builder');
 
     await user.click(screen.getByRole('button', { name: 'Yöneticiyim, Devam Et' }));
 
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bu alan yönetici şifresiyle korunuyor. Lütfen yönetici şifresini gir.',
+    );
+    expect(quizApi.verifyAdmin).not.toHaveBeenCalled();
+    expect(quizApi.list).not.toHaveBeenCalled();
+    expect(isOrganizerConfirmed()).toBe(false);
+  });
+
+  it('verifies admin key, triggers quizApi.list(), and renders QuizListView', async () => {
+    const user = userEvent.setup();
+    renderBuilderRoutes('/builder');
+
+    await authenticateOnGate(user);
+
     await waitFor(() => {
+      expect(quizApi.verifyAdmin).toHaveBeenCalledWith('hsd-secret-2026');
       expect(quizApi.list).toHaveBeenCalledTimes(1);
     });
 
@@ -133,11 +159,25 @@ describe('QuizBuilderPage', () => {
     expect(screen.getByRole('link', { name: 'Host Ekranı' })).toHaveAttribute('href', '/host');
   });
 
+  it('locks back to OrganizerGate on mid-session 401 or 503 error from quizApi.list()', async () => {
+    const user = userEvent.setup();
+    vi.mocked(quizApi.list).mockRejectedValueOnce({ response: { status: 401 } });
+    renderBuilderRoutes('/builder');
+
+    await authenticateOnGate(user);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Yönetici Ekranına Geçiyorsun' }),
+    ).toBeInTheDocument();
+    expect(isOrganizerConfirmed()).toBe(false);
+    expect(getAdminKey()).toBe('');
+  });
+
   it('unlocks /host in the same session after confirming on /builder', async () => {
     const user = userEvent.setup();
     renderBuilderRoutes('/builder');
 
-    await user.click(screen.getByRole('button', { name: 'Yöneticiyim, Devam Et' }));
+    await authenticateOnGate(user);
     await screen.findByRole('heading', { name: 'Quizler' });
 
     expect(isOrganizerConfirmed()).toBe(true);
@@ -153,7 +193,7 @@ describe('QuizBuilderPage', () => {
 
   it('navigates to / when clicking "Geri" on QuizListView opened directly', async () => {
     const user = userEvent.setup();
-    confirmOrganizerAccess();
+    confirmOrganizerAccess('hsd-secret-2026');
     renderBuilderRoutes('/builder');
 
     await screen.findByText('HSD SDU Genel Kültür');
@@ -165,7 +205,7 @@ describe('QuizBuilderPage', () => {
 
   it('navigates to /host when clicking "Geri" on QuizListView opened with state { from: "/host" }', async () => {
     const user = userEvent.setup();
-    confirmOrganizerAccess();
+    confirmOrganizerAccess('hsd-secret-2026');
     renderBuilderRoutes({ pathname: '/builder', state: { from: '/host' } });
 
     await screen.findByText('HSD SDU Genel Kültür');
@@ -179,7 +219,7 @@ describe('QuizBuilderPage', () => {
     const user = userEvent.setup();
     renderBuilderRoutes('/host');
 
-    await user.click(screen.getByRole('button', { name: 'Yöneticiyim, Devam Et' }));
+    await authenticateOnGate(user);
     await screen.findByText('HSD SDU Genel Kültür');
 
     const [headerEditLink] = screen.getAllByRole('link', { name: 'Quizleri Düzenle' });
@@ -199,7 +239,7 @@ describe('QuizBuilderPage', () => {
 
   it('returns to QuizListView when clicking "Geri" on QuestionEditor', async () => {
     const user = userEvent.setup();
-    confirmOrganizerAccess();
+    confirmOrganizerAccess('hsd-secret-2026');
     renderBuilderRoutes('/builder');
 
     await screen.findByText('HSD SDU Genel Kültür');

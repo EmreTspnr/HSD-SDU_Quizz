@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, PenSquare, RotateCcw, X } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
-import type { QuizSummary } from '@/shared/contracts';
 import { OrganizerGate, isOrganizerConfirmed, resetOrganizerConfirmation } from '@/shared/ui';
 import { resetHostedGame } from '../services/hostSocket';
 import { useHostStore } from '../store/useHostStore';
@@ -11,6 +10,76 @@ import { HostLobbyScreen } from '../components/HostLobbyScreen';
 import { HostQuestionScreen } from '../components/HostQuestionScreen';
 import { HostResultScreen } from '../components/HostResultScreen';
 import { HostPodiumScreen } from '../components/HostPodiumScreen';
+
+export interface HostWorkspaceProps {
+  initialQuizId: string | null;
+  onUnauthorized: () => void;
+  onOpenBuilder?: () => void;
+  backTo?: string;
+}
+
+export function HostWorkspace({
+  initialQuizId,
+  onUnauthorized,
+  onOpenBuilder,
+  backTo = '/',
+}: HostWorkspaceProps) {
+  const phase = useHostStore((state) => state.phase);
+  const error = useHostStore((state) => state.error);
+  const setError = useHostStore((state) => state.setError);
+  const questionIndex = useHostStore((state) => state.currentQuestion?.questionIndex);
+
+  return (
+    <>
+      {error && (
+        <div
+          role="alert"
+          className="mx-auto mb-6 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-xl border border-hsd-bright/60 bg-hsd-deep/30 p-4"
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-hsd-bright" aria-hidden="true" />
+            <p className="min-w-0 flex-1 text-sm font-semibold text-slate-50 [overflow-wrap:anywhere]">
+              {error}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {phase !== 'IDLE' && (
+              <button
+                type="button"
+                onClick={resetHostedGame}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-hsd-bright/50 bg-hsd/25 px-3 text-xs font-bold text-white transition-colors hover:bg-hsd/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Odayı Kapat
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Hata mesajını kapat"
+              onClick={() => setError(null)}
+              className="shrink-0 cursor-pointer rounded-md p-1 text-slate-300 hover:bg-black/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {phase === 'IDLE' && (
+        <HostSetupScreen
+          initialQuizId={initialQuizId}
+          onUnauthorized={onUnauthorized}
+          onOpenBuilder={onOpenBuilder}
+          backTo={backTo}
+        />
+      )}
+      {phase === 'LOBBY' && <HostLobbyScreen />}
+      {phase === 'QUESTION_ACTIVE' && <HostQuestionScreen key={questionIndex} />}
+      {(phase === 'QUESTION_RESULT' || phase === 'LEADERBOARD') && <HostResultScreen />}
+      {phase === 'GAME_OVER' && <HostPodiumScreen onReturnToBuilder={onOpenBuilder} />}
+    </>
+  );
+}
 
 /**
  * [FE 1] Host Oyun Ekranı (/host)
@@ -22,12 +91,8 @@ export function HostGamePage() {
 
   const phase = useHostStore((state) => state.phase);
   const pin = useHostStore((state) => state.pin);
-  const error = useHostStore((state) => state.error);
-  const setError = useHostStore((state) => state.setError);
-  const questionIndex = useHostStore((state) => state.currentQuestion?.questionIndex);
   const prevQuizIdRef = useRef<string | null>(initialQuizId);
   const [organizerConfirmed, setOrganizerConfirmed] = useState(() => isOrganizerConfirmed());
-  const [prefetchedQuizzes, setPrefetchedQuizzes] = useState<QuizSummary[] | undefined>(undefined);
 
   useEffect(() => {
     if (useHostStore.getState().phase === 'GAME_OVER') {
@@ -73,13 +138,13 @@ export function HostGamePage() {
           </Link>
 
           <div className="flex items-center gap-3">
-            {pin && phase !== 'IDLE' && (
+            {organizerConfirmed && pin && phase !== 'IDLE' && (
               <span className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1 text-sm font-black tracking-wider tabular-nums text-slate-100">
                 PIN: {pin}
               </span>
             )}
 
-            {phase === 'IDLE' && organizerConfirmed && (
+            {organizerConfirmed && phase === 'IDLE' && (
               <Link
                 to="/builder"
                 state={{ from: '/host' }}
@@ -94,64 +159,22 @@ export function HostGamePage() {
       </header>
 
       <main className="px-4 py-8 sm:px-5 sm:py-10">
-        {error && (
-          <div
-            role="alert"
-            className="mx-auto mb-6 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-xl border border-hsd-bright/60 bg-hsd-deep/30 p-4"
-          >
-            <div className="flex min-w-0 flex-1 items-start gap-3">
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-hsd-bright" aria-hidden="true" />
-              <p className="min-w-0 flex-1 text-sm font-semibold text-slate-50 [overflow-wrap:anywhere]">
-                {error}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {phase !== 'IDLE' && (
-                <button
-                  type="button"
-                  onClick={resetHostedGame}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-hsd-bright/50 bg-hsd/25 px-3 text-xs font-bold text-white transition-colors hover:bg-hsd/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Odayı Kapat
-                </button>
-              )}
-              <button
-                type="button"
-                aria-label="Hata mesajını kapat"
-                onClick={() => setError(null)}
-                className="shrink-0 cursor-pointer rounded-md p-1 text-slate-300 hover:bg-black/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
+        {!organizerConfirmed ? (
+          <OrganizerGate
+            areaName="Host"
+            onConfirm={() => {
+              setOrganizerConfirmed(true);
+            }}
+          />
+        ) : (
+          <HostWorkspace
+            initialQuizId={initialQuizId}
+            onUnauthorized={() => {
+              resetOrganizerConfirmation();
+              setOrganizerConfirmed(false);
+            }}
+          />
         )}
-
-        {phase === 'IDLE' &&
-          (organizerConfirmed ? (
-            <HostSetupScreen
-              initialQuizId={initialQuizId}
-              initialQuizzes={prefetchedQuizzes}
-              onUnauthorized={() => {
-                resetOrganizerConfirmation();
-                setPrefetchedQuizzes(undefined);
-                setOrganizerConfirmed(false);
-              }}
-            />
-          ) : (
-            <OrganizerGate
-              areaName="Host"
-              onConfirm={(quizzes) => {
-                setPrefetchedQuizzes(quizzes);
-                setOrganizerConfirmed(true);
-              }}
-            />
-          ))}
-        {phase === 'LOBBY' && <HostLobbyScreen />}
-        {phase === 'QUESTION_ACTIVE' && <HostQuestionScreen key={questionIndex} />}
-        {(phase === 'QUESTION_RESULT' || phase === 'LEADERBOARD') && <HostResultScreen />}
-        {phase === 'GAME_OVER' && <HostPodiumScreen />}
       </main>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, PenSquare, Smartphone, Tv } from 'lucide-react';
+import { ArrowRight, Shield, Smartphone } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
 import { USE_MOCK } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
@@ -63,9 +63,19 @@ export function LandingPage() {
   }[serverHealth];
 
   return (
-    <div className="min-h-dvh bg-slate-950 text-slate-100 caret-hsd-bright selection:bg-hsd/60 selection:text-white">
-      <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center px-5 py-8 sm:py-12">
-        <header className="max-w-2xl">
+    <div className="flex min-h-dvh flex-col justify-between bg-slate-950 px-5 py-5 text-slate-100 caret-hsd-bright selection:bg-hsd/60 selection:text-white sm:px-8 sm:py-6">
+      <div className="mx-auto flex w-full max-w-5xl items-center justify-start">
+        <Link
+          to="/admin"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-800/90 bg-slate-900/70 px-3 text-xs font-semibold text-slate-300 transition-colors hover:border-slate-600 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hsd-bright"
+        >
+          <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Yönetici</span>
+        </Link>
+      </div>
+
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center py-8 sm:py-12">
+        <header>
           <img
             src={hsdLogoWhite}
             alt="HSD - Huawei Student Developers"
@@ -78,17 +88,13 @@ export function LandingPage() {
             HSD-SDU Quizz
           </h1>
 
-          <p className="mt-3 text-base leading-relaxed text-slate-300 sm:text-lg">
+          <p className="mt-3 max-w-[65ch] text-base leading-relaxed text-slate-300 sm:text-lg">
             Huawei Student Developers Süleyman Demirel Üniversitesi etkinlikleri için
-            canlı bilgi yarışması. Salondaki PIN ile saniyeler içinde katıl veya yeni bir
-            yarışma yönet.
+            canlı bilgi yarışması. Salondaki PIN ile saniyeler içinde katıl.
           </p>
         </header>
 
-        <section
-          aria-label="Rol seçimi"
-          className="mt-8 grid gap-4 sm:mt-10 lg:grid-cols-[1.25fr_1fr] lg:items-stretch"
-        >
+        <section aria-label="Oyuncu girişi" className="mt-8">
           <Link
             to="/play"
             className="group flex flex-col justify-between rounded-2xl bg-hsd p-6 text-white shadow-[0_22px_50px_-18px_rgb(199_0_11/0.6)] transition-colors hover:bg-hsd-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright sm:p-8"
@@ -116,73 +122,23 @@ export function LandingPage() {
               />
             </div>
           </Link>
-
-          <div className="grid gap-4">
-            <Link
-              to="/host"
-              className="group flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/90 p-6 transition-colors hover:border-hsd focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-hsd/15 text-hsd-bright">
-                  <Tv className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <ArrowRight
-                  className="mt-1 h-5 w-5 shrink-0 text-slate-400 transition-transform duration-150 group-hover:translate-x-1 group-hover:text-hsd-bright motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
-                  aria-hidden="true"
-                />
-              </div>
-
-              <div className="mt-5">
-                <h2 className="text-xl font-bold tracking-tight text-slate-50">
-                  Host
-                </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-                  Etkinlik yöneticisi için: oda aç, PIN paylaş ve canlı yarışmayı yönet.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/builder"
-              className="group flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/90 p-6 transition-colors hover:border-hsd focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hsd-bright"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-hsd/15 text-hsd-bright">
-                  <PenSquare className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <ArrowRight
-                  className="mt-1 h-5 w-5 shrink-0 text-slate-400 transition-transform duration-150 group-hover:translate-x-1 group-hover:text-hsd-bright motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
-                  aria-hidden="true"
-                />
-              </div>
-
-              <div className="mt-5">
-                <h2 className="text-xl font-bold tracking-tight text-slate-50">
-                  Quiz Builder
-                </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-                  Etkinlik yöneticisi için: soru seti oluştur, düzenle ve başlat.
-                </p>
-              </div>
-            </Link>
-          </div>
         </section>
-
-        <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-5 text-sm text-slate-400">
-          <p>Huawei Student Developers Süleyman Demirel Üniversitesi</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <span
-              role="status"
-              aria-live="polite"
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${healthMeta.pill}`}
-            >
-              <span className={`h-2 w-2 rounded-full ${healthMeta.dot}`} aria-hidden="true" />
-              {healthMeta.label}
-            </span>
-            <p>Canlı Çok Oyunculu Bilgi Yarışması</p>
-          </div>
-        </footer>
       </main>
+
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-5 text-sm text-slate-400">
+        <p>Huawei Student Developers Süleyman Demirel Üniversitesi</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            role="status"
+            aria-live="polite"
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${healthMeta.pill}`}
+          >
+            <span className={`h-2 w-2 rounded-full ${healthMeta.dot}`} aria-hidden="true" />
+            {healthMeta.label}
+          </span>
+          <p>Canlı Çok Oyunculu Bilgi Yarışması</p>
+        </div>
+      </footer>
     </div>
   );
 }

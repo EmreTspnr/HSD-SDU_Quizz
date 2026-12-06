@@ -48,13 +48,26 @@ export function clearAdminKey(): void {
   }
 }
 
-export function isAdminUnauthorizedError(err: unknown): boolean {
+export function getHttpErrorStatus(err: unknown): number | null {
   if (axios.isAxiosError(err)) {
-    return err.response?.status === 401;
+    return typeof err.response?.status === 'number' ? err.response.status : null;
   }
   if (err && typeof err === 'object' && 'response' in err) {
     const response = (err as { response?: { status?: unknown } }).response;
-    return response?.status === 401;
+    return typeof response?.status === 'number' ? response.status : null;
   }
-  return false;
+  return null;
+}
+
+export function isAdminUnauthorizedError(err: unknown): boolean {
+  return getHttpErrorStatus(err) === 401;
+}
+
+export function isAdminNotConfiguredError(err: unknown): boolean {
+  return getHttpErrorStatus(err) === 503;
+}
+
+export function isAdminAuthFailureError(err: unknown): boolean {
+  const status = getHttpErrorStatus(err);
+  return status === 401 || status === 503;
 }

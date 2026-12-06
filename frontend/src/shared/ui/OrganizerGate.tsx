@@ -4,17 +4,20 @@ import { AlertCircle, Eye, EyeOff, Loader2, ShieldAlert, Smartphone } from 'luci
 import {
   clearAdminKey,
   getAdminKey,
-  isAdminUnauthorizedError,
+  getHttpErrorStatus,
   setAdminKey,
 } from '@/services/api/adminAuth';
+import { extractApiErrorMessage } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
-import type { QuizSummary } from '@/shared/contracts';
 import { BackButton } from './BackButton';
 
 const ORGANIZER_CONFIRMED_KEY = 'hsd-quizz:organizer-confirmed';
 let inMemoryOrganizerConfirmed = false;
 
 export function isOrganizerConfirmed(): boolean {
+  if (!getAdminKey().trim()) {
+    return false;
+  }
   if (inMemoryOrganizerConfirmed) {
     return true;
   }
@@ -33,7 +36,14 @@ export function isOrganizerConfirmed(): boolean {
   return inMemoryOrganizerConfirmed;
 }
 
-export function confirmOrganizerAccess(): void {
+export function confirmOrganizerAccess(adminKey?: string): void {
+  if (adminKey !== undefined) {
+    setAdminKey(adminKey);
+  }
+  const effectiveKey = (adminKey ?? getAdminKey()).trim();
+  if (!effectiveKey) {
+    return;
+  }
   inMemoryOrganizerConfirmed = true;
   try {
     if (typeof window !== 'undefined' && window.sessionStorage) {
@@ -57,12 +67,12 @@ export function resetOrganizerConfirmation(): void {
 }
 
 export interface OrganizerGateProps {
-  areaName: 'Host' | 'Quiz Builder';
-  onConfirm: (prefetchedQuizzes?: QuizSummary[]) => void;
+  areaName: 'Host' | 'Quiz Builder' | 'Yönetici Paneli';
+  onConfirm: () => void;
 }
 
 export function OrganizerGate({ areaName, onConfirm }: OrganizerGateProps) {
-  const [password, setPassword] = useState(() => getAdminKey());
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -78,26 +88,49 @@ export function OrganizerGate({ areaName, onConfirm }: OrganizerGateProps) {
     event.preventDefault();
     if (verifying) return;
 
+    const trimmedPassword = password.trim();
+    if (!trimmedPassword) {
+      resetOrganizerConfirmation();
+      setAuthError('Bu alan yönetici şifresiyle korunuyor. Lütfen yönetici şifresini gir.');
+      passwordInputRef.current?.focus();
+      return;
+    }
+
     setVerifying(true);
     setAuthError(null);
-    setAdminKey(password);
 
     try {
-      const quizzes = await quizApi.list();
-      confirmOrganizerAccess();
-      onConfirm(quizzes);
+      await quizApi.verifyAdmin(trimmedPassword);
+      setAdminKey(trimmedPassword);
+      confirmOrganizerAccess(trimmedPassword);
+      onConfirm();
     } catch (err) {
-      if (isAdminUnauthorizedError(err)) {
-        clearAdminKey();
+      resetOrganizerConfirmation();
+      const status = getHttpErrorStatus(err);
+      if (status === 401) {
+        setAuthError('Yönetici şifresi hatalı. Lütfen kontrol edip tekrar dene.');
+      } else if (status === 503) {
         setAuthError(
-          password.trim()
-            ? 'Yönetici şifresi hatalı. Lütfen tekrar dene.'
-            : 'Bu alan yönetici şifresiyle korunuyor. Lütfen şifreyi gir.',
+          'Sunucuda yönetici şifresi (ADMIN_KEY) tanımlı değil. Yönetici erişimi şu anda kapalı.',
+        );
+      } else if (status !== null && status >= 500) {
+        setAuthError(
+          `Sunucu doğrulama sırasında hata verdi (HTTP ${status}). Backend bağlantısını kontrol edip tekrar dene.`,
+        );
+      } else if (status === null) {
+        setAuthError(
+          extractApiErrorMessage(
+            err,
+            'Sunucuya ulaşılamadığı için yönetici doğrulaması yapılamadı. Bağlantını kontrol edip tekrar dene.',
+          ),
         );
       } else {
-        // Sunucu kapalı veya geçici ağ hatasıysa hedef ekran kendi hata/yeniden dene görünümünü göstersin
-        confirmOrganizerAccess();
-        onConfirm();
+        setAuthError(
+          extractApiErrorMessage(
+            err,
+            'Yönetici doğrulaması reddedildi. Lütfen tekrar dene.',
+          ),
+        );
       }
     } finally {
       setVerifying(false);
@@ -156,7 +189,7 @@ export function OrganizerGate({ areaName, onConfirm }: OrganizerGateProps) {
               disabled={verifying}
               aria-invalid={Boolean(authError) || undefined}
               aria-describedby={authError ? 'organizer-admin-key-error' : undefined}
-              placeholder="Sunucuda şifre tanımlıysa gir"
+              placeholder="Yönetici şifresini gir"
               className={`h-12 w-full rounded-xl border bg-slate-950 pr-12 pl-4 text-base text-slate-50 placeholder:text-slate-500 focus:outline-none disabled:opacity-60 ${
                 authError
                   ? 'border-hsd-bright focus:border-hsd-bright'

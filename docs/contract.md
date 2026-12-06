@@ -59,6 +59,7 @@ Alan adı veya event ismi değişikliği gerektiğinde önce bu dosya güncellen
 | Metot | Endpoint | Açıklama |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/health` | Sunucu sağlık kontrolü → `{ "status": "ok" }` |
+| `POST` | `/api/v1/admin/verify` | Yönetici şifresini (`X-Admin-Key`) doğrular → `{ "authenticated": true }` |
 | `GET` | `/api/v1/quizzes` | Tüm quizlerin özet listesi (`id`, `title`, `description`, `questionCount`) |
 | `GET` | `/api/v1/quizzes/{quizId}` | Tek bir quizin tüm soruları ile detayı |
 | `POST` | `/api/v1/quizzes` | Yeni quiz oluşturur |
@@ -66,10 +67,10 @@ Alan adı veya event ismi değişikliği gerektiğinde önce bu dosya güncellen
 | `DELETE` | `/api/v1/quizzes/{quizId}` | Quizi siler |
 
 ---
-> **Yönetici şifresi:** Tüm `/api/v1/quizzes...` uçları (GET, POST, PUT, DELETE) `X-Admin-Key` başlığı ister.
-> Sunucuda `ADMIN_KEY` tanımlıysa zorunludur, tanımlı değilse koruma kapalıdır.
-> Başlık yoksa ya da yanlışsa `401` ve `{ "detail": "Invalid or missing admin key" }` döner.
-> Socket event'leri etkilenmez. Kullanıcı adı yoktur, sadece şifre vardır.
+> **Yönetici şifresi (Fail-Closed):** `POST /api/v1/admin/verify` ve tüm `/api/v1/quizzes...` uçları (GET, POST, PUT, DELETE) `X-Admin-Key` başlığı ister.
+> Sunucuda `ADMIN_KEY` tanımlı değilse veya boşsa (`""` / yalnızca boşluk) koruma kapalı kalmaz — tüm yönetici uçları `503 Service Unavailable` ve `{ "detail": "Admin key is not configured on the server" }` döner (lokal/demo ortamlarda `backend/.env` içinde boş olmayan bir `ADMIN_KEY` tanımlanmalıdır).
+> `X-Admin-Key` başlığı yoksa, boşsa ya da yanlışsa `401 Unauthorized` ve `{ "detail": "Invalid or missing admin key" }` döner.
+> `GET /api/v1/health` herkese açıktır. Socket event'leri etkilenmez. Kullanıcı adı yoktur, sadece şifre vardır.
 
 ## 4. Oyun Fazları (State Machine)
 

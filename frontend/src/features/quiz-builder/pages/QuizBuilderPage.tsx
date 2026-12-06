@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Tv } from 'lucide-react';
 import hsdLogoWhite from '@/assets/logos/hsd-logo-white.png';
-import { isAdminUnauthorizedError } from '@/services/api/adminAuth';
+import { isAdminAuthFailureError } from '@/services/api/adminAuth';
 import { extractApiErrorMessage } from '@/services/api/httpClient';
 import { quizApi } from '@/services/api/quizApi';
 import type { QuizSummary } from '@/shared/contracts';
@@ -21,17 +21,17 @@ import {
   type QuizDraft,
 } from '../types/builderTypes';
 
-/**
- * [FE 1] Quiz & Soru Oluşturma / Yönetme Ekranı (/builder)
- */
-export function QuizBuilderPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const locationState = location.state as { from?: string } | null;
-  const listBackTo = locationState?.from === '/host' ? '/host' : '/';
+export interface QuizBuilderWorkspaceProps {
+  onUnauthorized: () => void;
+  onLaunchHost: (quizId: string) => void;
+  backTo?: string;
+}
 
-  const [organizerConfirmed, setOrganizerConfirmed] = useState(() => isOrganizerConfirmed());
-  const skipNextFetchRef = useRef(false);
+export function QuizBuilderWorkspace({
+  onUnauthorized,
+  onLaunchHost,
+  backTo = '/',
+}: QuizBuilderWorkspaceProps) {
   const [mode, setMode] = useState<'list' | 'editor'>('list');
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -47,12 +47,6 @@ export function QuizBuilderPage() {
   const [hasUnsupportedOptions, setHasUnsupportedOptions] = useState(false);
   const [unsupportedOptionWarning, setUnsupportedOptionWarning] = useState<string | null>(null);
 
-  const handleUnauthorized = useCallback(() => {
-    resetOrganizerConfirmation();
-    setOrganizerConfirmed(false);
-    setMode('list');
-  }, []);
-
   const fetchQuizzes = useCallback(async () => {
     setLoadingList(true);
     setListError(null);
@@ -60,8 +54,8 @@ export function QuizBuilderPage() {
       const data = await quizApi.list();
       setQuizzes(data);
     } catch (err) {
-      if (isAdminUnauthorizedError(err)) {
-        handleUnauthorized();
+      if (isAdminAuthFailureError(err)) {
+        onUnauthorized();
         return;
       }
       setListErrorTitle('Quiz listesi yüklenemedi');
@@ -69,16 +63,11 @@ export function QuizBuilderPage() {
     } finally {
       setLoadingList(false);
     }
-  }, [handleUnauthorized]);
+  }, [onUnauthorized]);
 
   useEffect(() => {
-    if (!organizerConfirmed) return;
-    if (skipNextFetchRef.current) {
-      skipNextFetchRef.current = false;
-      return;
-    }
     void fetchQuizzes();
-  }, [fetchQuizzes, organizerConfirmed]);
+  }, [fetchQuizzes]);
 
   const handleCreateNew = () => {
     setDraft(createEmptyQuizDraft());
@@ -103,8 +92,8 @@ export function QuizBuilderPage() {
       setEditorError(null);
       setMode('editor');
     } catch (err) {
-      if (isAdminUnauthorizedError(err)) {
-        handleUnauthorized();
+      if (isAdminAuthFailureError(err)) {
+        onUnauthorized();
         return;
       }
       setListErrorTitle('Quiz açılamadı');
@@ -122,8 +111,8 @@ export function QuizBuilderPage() {
       await quizApi.remove(quizId);
       setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
     } catch (err) {
-      if (isAdminUnauthorizedError(err)) {
-        handleUnauthorized();
+      if (isAdminAuthFailureError(err)) {
+        onUnauthorized();
         return;
       }
       setListErrorTitle('Quiz silinemedi');
@@ -159,8 +148,8 @@ export function QuizBuilderPage() {
         : await quizApi.create(payload);
       savedId = saved.id;
     } catch (err) {
-      if (isAdminUnauthorizedError(err)) {
-        handleUnauthorized();
+      if (isAdminAuthFailureError(err)) {
+        onUnauthorized();
         return;
       }
       setEditorError(extractApiErrorMessage(err, 'Quiz kaydedilemedi. Lütfen tekrar dene.'));
@@ -170,13 +159,102 @@ export function QuizBuilderPage() {
     }
 
     if (launchAfterSave) {
-      navigate(`/host?quizId=${encodeURIComponent(savedId)}`);
+      onLaunchHost(savedId);
       return;
     }
 
     setMode('list');
     await fetchQuizzes();
   };
+
+  if (mode === 'list') {
+    return (
+      <QuizListView
+        quizzes={quizzes}
+        loading={loadingList}
+        loadingQuizId={loadingQuizId}
+        error={listError}
+        errorTitle={listErrorTitle}
+        deletingId={deletingId}
+        backTo={backTo}
+        onRefresh={() => void fetchQuizzes()}
+        onCreateNew={handleCreateNew}
+        onEdit={(id) => void handleEdit(id)}
+        onHost={onLaunchHost}
+        onDelete={handleDelete}
+      />
+    );
+  }
+
+  return (
+    <>
+      {hasUnsupportedOptions && (
+        <div
+          role="status"
+          className="mx-auto mb-5 flex w-full max-w-6xl flex-wrap items-start justify-between gap-3 rounded-xl border border-amber-500/45 bg-amber-950/30 p-4"
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <AlertTriangle
+              className="mt-0.5 h-5 w-5 shrink-0 text-amber-400"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-amber-200">
+                Salt okunur uyarı: Desteklenmeyen şık yapısı
+              </p>
+              <p className="mt-1 text-sm text-slate-200 [overflow-wrap:anywhere]">
+                {unsupportedOptionWarning}
+              </p>
+            </div>
+          </div>
+          {draft.id && (
+            <button
+              type="button"
+              onClick={() => onLaunchHost(draft.id!)}
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+            >
+              <Tv className="h-3.5 w-3.5" aria-hidden="true" />
+              Değiştirmeden Başlat
+            </button>
+          )}
+        </div>
+      )}
+
+      <QuestionEditor
+        draft={draft}
+        selectedIndex={selectedIndex}
+        saving={savingAction !== null}
+        savingAction={savingAction}
+        error={editorError}
+        onChangeDraft={setDraft}
+        onSelectIndex={setSelectedIndex}
+        onBack={() => {
+          setEditorError(null);
+          setHasUnsupportedOptions(false);
+          setUnsupportedOptionWarning(null);
+          setMode('list');
+        }}
+        onSave={(launch) => void handleSave(launch)}
+      />
+    </>
+  );
+}
+
+/**
+ * [FE 1] Quiz & Soru Oluşturma / Yönetme Ekranı (/builder)
+ */
+export function QuizBuilderPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as { from?: string } | null;
+  const listBackTo = locationState?.from === '/host' ? '/host' : '/';
+
+  const [organizerConfirmed, setOrganizerConfirmed] = useState(() => isOrganizerConfirmed());
+
+  const handleUnauthorized = useCallback(() => {
+    resetOrganizerConfirmation();
+    setOrganizerConfirmed(false);
+  }, []);
 
   return (
     <div className="min-h-dvh bg-slate-950 text-slate-100 caret-hsd-bright selection:bg-hsd/60 selection:text-white">
@@ -213,84 +291,16 @@ export function QuizBuilderPage() {
         {!organizerConfirmed ? (
           <OrganizerGate
             areaName="Quiz Builder"
-            onConfirm={(prefetched) => {
-              if (prefetched) {
-                skipNextFetchRef.current = true;
-                setQuizzes(prefetched);
-                setLoadingList(false);
-                setListError(null);
-              }
+            onConfirm={() => {
               setOrganizerConfirmed(true);
             }}
           />
-        ) : mode === 'list' ? (
-          <QuizListView
-            quizzes={quizzes}
-            loading={loadingList}
-            loadingQuizId={loadingQuizId}
-            error={listError}
-            errorTitle={listErrorTitle}
-            deletingId={deletingId}
-            backTo={listBackTo}
-            onRefresh={() => void fetchQuizzes()}
-            onCreateNew={handleCreateNew}
-            onEdit={(id) => void handleEdit(id)}
-            onHost={(id) => navigate(`/host?quizId=${encodeURIComponent(id)}`)}
-            onDelete={handleDelete}
-          />
         ) : (
-          <>
-            {hasUnsupportedOptions && (
-              <div
-                role="status"
-                className="mx-auto mb-5 flex w-full max-w-6xl flex-wrap items-start justify-between gap-3 rounded-xl border border-amber-500/45 bg-amber-950/30 p-4"
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <AlertTriangle
-                    className="mt-0.5 h-5 w-5 shrink-0 text-amber-400"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-amber-200">
-                      Salt okunur uyarı: Desteklenmeyen şık yapısı
-                    </p>
-                    <p className="mt-1 text-sm text-slate-200 [overflow-wrap:anywhere]">
-                      {unsupportedOptionWarning}
-                    </p>
-                  </div>
-                </div>
-                {draft.id && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(`/host?quizId=${encodeURIComponent(draft.id!)}`)
-                    }
-                    className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
-                  >
-                    <Tv className="h-3.5 w-3.5" aria-hidden="true" />
-                    Değiştirmeden Başlat
-                  </button>
-                )}
-              </div>
-            )}
-
-            <QuestionEditor
-              draft={draft}
-              selectedIndex={selectedIndex}
-              saving={savingAction !== null}
-              savingAction={savingAction}
-              error={editorError}
-              onChangeDraft={setDraft}
-              onSelectIndex={setSelectedIndex}
-              onBack={() => {
-                setEditorError(null);
-                setHasUnsupportedOptions(false);
-                setUnsupportedOptionWarning(null);
-                setMode('list');
-              }}
-              onSave={(launch) => void handleSave(launch)}
-            />
-          </>
+          <QuizBuilderWorkspace
+            backTo={listBackTo}
+            onUnauthorized={handleUnauthorized}
+            onLaunchHost={(id) => navigate(`/host?quizId=${encodeURIComponent(id)}`)}
+          />
         )}
       </main>
     </div>

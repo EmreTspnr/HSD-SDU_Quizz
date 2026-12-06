@@ -106,6 +106,41 @@ export const quizApi = {
     return data;
   },
 
+  async verifyAdmin(adminKey: string): Promise<{ authenticated: boolean }> {
+    const trimmed = adminKey.trim();
+    if (!trimmed) {
+      throw { response: { status: 401, data: { detail: 'Invalid or missing admin key' } } };
+    }
+
+    if (USE_MOCK) {
+      const configuredMockKey = import.meta.env.VITE_MOCK_ADMIN_KEY?.trim() ?? '';
+      if (!configuredMockKey) {
+        throw {
+          response: {
+            status: 503,
+            data: { detail: 'Admin key is not configured on the server' },
+          },
+        };
+      }
+      if (trimmed !== configuredMockKey) {
+        throw {
+          response: {
+            status: 401,
+            data: { detail: 'Invalid or missing admin key' },
+          },
+        };
+      }
+      return { authenticated: true };
+    }
+
+    const { data } = await httpClient.post<{ authenticated: boolean }>(
+      '/admin/verify',
+      undefined,
+      { headers: { 'X-Admin-Key': trimmed } },
+    );
+    return data;
+  },
+
   async list(): Promise<QuizSummary[]> {
     if (USE_MOCK) {
       return mockStore.map(toSummary);
