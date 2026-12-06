@@ -149,9 +149,14 @@ def register_socket_events(sio: socketio.AsyncServer) -> None:
                 spawn(recheck_early_end(room, room.current_question))
             return
 
-        host_room = game_manager.find_room_by_host(sid)
-        if host_room is not None:  # host koptu: oyun devam eder, süre dolarsa oda kapanır
+        # Host koptu: oyun devam eder, süre dolarsa oda kapanır, oyunculara haber verilir
+        for host_room in game_manager.find_rooms_by_host(sid):
             game_manager.mark_host_disconnected(host_room)
+            await sio.emit(
+                "room:host_status",
+                {"pin": host_room.pin, "connected": False},
+                to=host_room.pin,
+            )
 
     # ---------- Lobi ----------
 
@@ -198,6 +203,9 @@ def register_socket_events(sio: socketio.AsyncServer) -> None:
         await sio.enter_room(sid, room.pin)
         await kick_old_connection(old_sid, sid)
         await sio.emit("host:rejoined", game_manager.host_state(room), to=sid)
+        await sio.emit(
+            "room:host_status", {"pin": room.pin, "connected": True}, to=room.pin
+        )
 
     @sio.on("player:join_room")
     async def on_player_join_room(sid: str, data: dict) -> None:

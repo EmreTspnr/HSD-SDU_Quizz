@@ -220,8 +220,9 @@ class GameManager:
 
     # ---------- Host bağlantısı ----------
 
-    def find_room_by_host(self, sid: str) -> RoomState | None:
-        return next((r for r in self.rooms.values() if r.host_sid == sid), None)
+    def find_rooms_by_host(self, sid: str) -> list[RoomState]:
+        """Bu bağlantının host olduğu TÜM odalar (aynı host art arda oda açabilir)."""
+        return [r for r in self.rooms.values() if r.host_sid == sid]
 
     def mark_host_disconnected(self, room: RoomState) -> None:
         room.host_connected = False
@@ -453,6 +454,7 @@ class GameManager:
             "score": player.score,
             "streak": player.streak,
             "rank": rank,
+            "hostConnected": room.host_connected,
             "serverTime": int(time.time() * 1000),
         }
 
@@ -467,6 +469,10 @@ class GameManager:
             state["hasAnswered"] = answer is not None
             state["answeredOptionId"] = answer.option_id if answer else None
         elif room.phase == Phase.QUESTION_RESULT:
+            state["question"] = self._question_payload(room)
+            answer = room.answers.get(player.id)
+            state["hasAnswered"] = answer is not None
+            state["answeredOptionId"] = answer.option_id if answer else None
             state["questionEnded"] = room.last_ended
             state["myResult"] = player.last_result
         elif room.phase == Phase.GAME_OVER:
@@ -493,6 +499,7 @@ class GameManager:
             state["answeredCount"] = answered
             state["totalPlayers"] = total
         elif room.phase == Phase.QUESTION_RESULT:
+            state["question"] = self._question_payload(room)
             state["questionEnded"] = room.last_ended
         elif room.phase == Phase.GAME_OVER:
             state["finished"] = room.last_finished
