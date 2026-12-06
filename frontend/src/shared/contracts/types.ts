@@ -160,6 +160,8 @@ interface PlayerRejoinedBase {
   streak: number;
   /** LOBBY'de null */
   rank: number | null;
+  /** Host şu an bağlı mı? (room:host_status ile güncellenir) */
+  hostConnected: boolean;
   serverTime: number;
 }
 
@@ -175,6 +177,10 @@ export type PlayerRejoinedPayload = PlayerRejoinedBase &
       }
     | {
         phase: 'QUESTION_RESULT';
+        /** Biten soru (game:question_started payload'ı, remainingMs olmadan) */
+        question: QuestionStartedPayload;
+        hasAnswered: boolean;
+        answeredOptionId: OptionId | null;
         questionEnded: QuestionEndedPayload;
         myResult: PlayerQuestionResultPayload;
       }
@@ -185,6 +191,12 @@ export interface RoomClosedPayload {
   pin: string;
   /** HOST_LEFT: host 120 sn dönmedi · INACTIVE: oda 2 saat hareketsiz kaldı */
   reason: 'HOST_LEFT' | 'INACTIVE';
+}
+
+/** Host koptuğunda connected:false, geri döndüğünde connected:true (tüm odaya) */
+export interface RoomHostStatusPayload {
+  pin: string;
+  connected: boolean;
 }
 
 export interface RoomErrorPayload {

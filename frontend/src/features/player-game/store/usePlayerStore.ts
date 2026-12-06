@@ -17,10 +17,8 @@ export type JoinStatus = 'idle' | 'joining';
 /**
  * idle: henüz cevap yok · sending: gönderildi, onay bekleniyor
  * answered: sunucu onayladı (player:answer_ack) · rejected: sunucu reddetti (room:error)
- * unknown: soru sonucuna yeniden bağlanarak dönüldü; backend cevap verilip
- *          verilmediğini söylemediği için yanlış/cevapsız ayrımı yapılamaz
  */
-export type AnswerStatus = 'idle' | 'sending' | 'answered' | 'rejected' | 'unknown';
+export type AnswerStatus = 'idle' | 'sending' | 'answered' | 'rejected';
 
 /**
  * online: bağlı ve odada · reconnecting: koptu ya da sayfa yenilendi, player:rejoined bekleniyor
@@ -56,6 +54,8 @@ interface PlayerGameState {
   gameError: string | null;
 
   connection: ConnectionStatus;
+  /** Host bağlı mı? (room:host_status / player:rejoined.hostConnected) */
+  hostConnected: boolean;
   /** room:closed geldiyse sebebi; "Oyun sona erdi" ekranını açar */
   closedReason: RoomClosedPayload['reason'] | null;
   /** Geri dönülemeyen oturumun PIN'i: giriş formuna hazır yazılır */
@@ -81,6 +81,7 @@ interface PlayerGameState {
 
   setReconnecting: () => void;
   setReplaced: () => void;
+  setHostConnected: (connected: boolean) => void;
   applyRejoined: (payload: PlayerRejoinedPayload, reconnectToken: string) => void;
   /** Oturuma geri dönülemedi (INVALID_TOKEN / ROOM_NOT_FOUND): giriş formuna dön */
   setRejoinFailed: (message: string, pinSuggestion: string | null) => void;
@@ -111,6 +112,7 @@ const INITIAL_GAME_STATE = {
   finalResult: null,
   gameError: null,
   connection: 'online' as ConnectionStatus,
+  hostConnected: true,
   closedReason: null,
   pinSuggestion: null,
 };
@@ -207,8 +209,9 @@ export const usePlayerStore = create<PlayerGameState>((set, get) => {
 
     setReplaced: () => set({ connection: 'replaced' }),
 
+    setHostConnected: (connected) => set({ hostConnected: connected }),
+
     applyRejoined: (payload, reconnectToken) => {
-      const previous = get();
       const identity = {
         pin: payload.pin,
         playerId: payload.playerId,
@@ -219,6 +222,7 @@ export const usePlayerStore = create<PlayerGameState>((set, get) => {
         joinError: null,
         gameError: null,
         connection: 'online' as ConnectionStatus,
+        hostConnected: payload.hostConnected,
         closedReason: null,
         pinSuggestion: null,
       };
@@ -252,29 +256,18 @@ export const usePlayerStore = create<PlayerGameState>((set, get) => {
         }
 
         case 'QUESTION_RESULT': {
-          const { questionEnded, myResult } = payload;
-          // Soru metni/şıklar payload'da yok: aynı soruyu zaten biliyorsak koru
-          const sameQuestion =
-            previous.currentQuestion?.questionIndex === questionEnded.questionIndex;
-          const knownStatus =
-            sameQuestion && previous.answerStatus !== 'sending' ? previous.answerStatus : 'unknown';
+          const { question, hasAnswered, answeredOptionId, questionEnded, myResult } = payload;
+          // Normal akıştaki sonuç state'inin aynısı: cevap durumu ve seçilen şık sunucudan gelir
           set({
             ...identity,
             ...NO_QUESTION_STATE,
             finalResult: null,
             phase: 'QUESTION_RESULT',
-            currentQuestion: sameQuestion ? previous.currentQuestion : null,
-            questionReceivedAt: sameQuestion ? previous.questionReceivedAt : null,
-            selectedOption: sameQuestion ? previous.selectedOption : null,
-            answerStatus: knownStatus,
+            currentQuestion: question,
+            selectedOption: hasAnswered ? answeredOptionId : null,
+            answerStatus: hasAnswered ? 'answered' : 'idle',
             correctOptionId: questionEnded.correctOptionId,
-            lastResult: myResult ?? {
-              isCorrect: false,
-              earnedPoints: 0,
-              totalScore: payload.score,
-              rank: payload.rank ?? 0,
-              streak: payload.streak,
-            },
+            lastResult: myResult,
           });
           return;
         }

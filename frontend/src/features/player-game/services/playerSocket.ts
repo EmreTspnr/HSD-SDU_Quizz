@@ -5,6 +5,7 @@ import {
   type PlayerRejoinedPayload,
   type PlayerRejoinRoomPayload,
   type RoomClosedPayload,
+  type RoomHostStatusPayload,
   type RoomErrorPayload,
 } from '@/shared/contracts';
 import { usePlayerStore } from '../store/usePlayerStore';
@@ -42,13 +43,14 @@ const RECONNECT_STALL_MS = 15000;
 const REJOIN_RETRY_MS = 3000;
 
 /**
- * services/socket/types.ts'teki event haritasında olmayan yeniden bağlanma event'leri.
+ * services/socket/types.ts'teki event haritasında olmayan yeniden bağlanma / host durumu event'leri.
  * O dosya host tarafıyla ortak olduğu için değiştirmiyoruz. Gerçek ve mock istemci
  * event adını olduğu gibi ilettiğinden burada yalnızca tipi genişletmek yeterli.
  */
 interface ReconnectServerEvents {
   [SOCKET_EVENTS.PLAYER_REJOINED]: (payload: PlayerRejoinedPayload) => void;
   [SOCKET_EVENTS.ROOM_CLOSED]: (payload: RoomClosedPayload) => void;
+  [SOCKET_EVENTS.ROOM_HOST_STATUS]: (payload: RoomHostStatusPayload) => void;
 }
 interface ReconnectSocket {
   on<E extends keyof ReconnectServerEvents>(
@@ -237,6 +239,12 @@ function ensurePlayerSocket() {
       resumeSession = null;
       store().applyRejoined(payload, session.reconnectToken);
       savePlayerSession({ pin: payload.pin, reconnectToken: session.reconnectToken });
+    }),
+
+    // Host koptu / geri döndü. Sadece bu oyuncunun odası için (aynı socket başka odanın host'u olabilir)
+    reconnectSocket.on(SOCKET_EVENTS.ROOM_HOST_STATUS, (payload) => {
+      if (store().pin !== payload.pin) return;
+      store().setHostConnected(payload.connected);
     }),
 
     reconnectSocket.on(SOCKET_EVENTS.ROOM_CLOSED, (payload) => {
