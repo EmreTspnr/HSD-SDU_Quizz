@@ -2,7 +2,7 @@ import os
 
 # Testler gerçek veritabanına dokunmasın: app içe aktarılmadan ÖNCE ayarla
 os.environ["MONGODB_DB"] = "hsd_quizz_test"
-
+os.environ["ADMIN_KEY"] = ""
 import pytest
 from fastapi.testclient import TestClient
 

@@ -66,6 +66,10 @@ Alan adı veya event ismi değişikliği gerektiğinde önce bu dosya güncellen
 | `DELETE` | `/api/v1/quizzes/{quizId}` | Quizi siler |
 
 ---
+> **Yönetici şifresi:** Tüm `/api/v1/quizzes...` uçları (GET, POST, PUT, DELETE) `X-Admin-Key` başlığı ister.
+> Sunucuda `ADMIN_KEY` tanımlıysa zorunludur, tanımlı değilse koruma kapalıdır.
+> Başlık yoksa ya da yanlışsa `401` ve `{ "detail": "Invalid or missing admin key" }` döner.
+> Socket event'leri etkilenmez. Kullanıcı adı yoktur, sadece şifre vardır.
 
 ## 4. Oyun Fazları (State Machine)
 
