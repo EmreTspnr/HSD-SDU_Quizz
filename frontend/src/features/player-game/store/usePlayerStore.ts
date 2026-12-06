@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import type {
-  AnswerReceivedPayload,
   GameFinishedPayload,
   GamePhase,
   OptionId,
@@ -11,7 +10,6 @@ import type {
   QuestionEndedPayload,
   QuestionStartedPayload,
   RoomClosedPayload,
-  RoomCreatedPayload,
 } from '@/shared/contracts';
 
 export type JoinStatus = 'idle' | 'joining';
@@ -29,19 +27,6 @@ export type AnswerStatus = 'idle' | 'sending' | 'answered' | 'rejected' | 'unkno
  * replaced: aynı oyuncu başka bir sekmede/cihazda bağlandı, sunucu bu bağlantıyı kapattı
  */
 export type ConnectionStatus = 'online' | 'reconnecting' | 'replaced';
-
-/** Sadece geliştirme modundaki "Test odası" aracı için host tarafı durumu */
-export interface DevTestRoomState {
-  status: 'idle' | 'creating' | 'lobby' | 'question' | 'result' | 'finished';
-  pin: string | null;
-  quizTitle: string | null;
-  totalQuestions: number;
-  questionIndex: number;
-  playerCount: number;
-  answeredCount: number;
-  busy: boolean;
-  error: string | null;
-}
 
 interface PlayerGameState {
   pin: string | null;
@@ -76,8 +61,6 @@ interface PlayerGameState {
   /** Geri dönülemeyen oturumun PIN'i: giriş formuna hazır yazılır */
   pinSuggestion: string | null;
 
-  devTestRoom: DevTestRoomState;
-
   /* ---- Socket katmanının (services/playerSocket.ts) çağırdığı action'lar ---- */
   startJoining: () => void;
   setJoined: (payload: PlayerJoinedPayload) => void;
@@ -93,7 +76,7 @@ interface PlayerGameState {
   setQuestionResult: (payload: PlayerQuestionResultPayload) => void;
   finishGame: (payload: GameFinishedPayload) => void;
   setGameError: (message: string) => void;
-  /** Oyun bitince formu yeniden göster; dev test odası korunur */
+  /** Oyun bitince formu yeniden göster */
   leaveGame: () => void;
 
   setReconnecting: () => void;
@@ -106,31 +89,8 @@ interface PlayerGameState {
   closeRoom: (reason: RoomClosedPayload['reason']) => void;
   consumePinSuggestion: () => void;
 
-  startCreatingTestRoom: () => void;
-  setTestRoomCreated: (payload: RoomCreatedPayload) => void;
-  setTestRoomBusy: () => void;
-  setTestRoomPlayerCount: (pin: string, count: number) => void;
-  setTestRoomQuestionStarted: (payload: QuestionStartedPayload) => void;
-  setTestRoomAnswers: (payload: AnswerReceivedPayload) => void;
-  setTestRoomQuestionEnded: () => void;
-  setTestRoomFinished: () => void;
-  setTestRoomError: (message: string) => void;
-  setTestRoomClosed: (pin: string) => void;
-
   reset: () => void;
 }
-
-const IDLE_DEV_TEST_ROOM: DevTestRoomState = {
-  status: 'idle',
-  pin: null,
-  quizTitle: null,
-  totalQuestions: 0,
-  questionIndex: -1,
-  playerCount: 0,
-  answeredCount: 0,
-  busy: false,
-  error: null,
-};
 
 const INITIAL_GAME_STATE = {
   pin: null,
@@ -171,12 +131,8 @@ const NO_QUESTION_STATE = {
  * ve yalnızca aşağıdaki action'ları çağırır.
  */
 export const usePlayerStore = create<PlayerGameState>((set, get) => {
-  const updateDevRoom = (patch: Partial<DevTestRoomState>) =>
-    set((state) => ({ devTestRoom: { ...state.devTestRoom, ...patch } }));
-
   return {
     ...INITIAL_GAME_STATE,
-    devTestRoom: IDLE_DEV_TEST_ROOM,
 
     /* ---------------- Lobi ---------------- */
 
@@ -198,7 +154,7 @@ export const usePlayerStore = create<PlayerGameState>((set, get) => {
       }),
 
     setPlayerCount: (pin, count) => {
-      // Aynı socket başka bir odanın güncellemesini alırsa (ör. dev test odası) yok say
+      // Aynı socket başka bir odanın güncellemesini alırsa (ör. aynı sekmede host olunduysa) yok say
       if (get().pin !== pin) return;
       set({ playerCount: count });
     },
@@ -343,54 +299,6 @@ export const usePlayerStore = create<PlayerGameState>((set, get) => {
 
     consumePinSuggestion: () => set({ pinSuggestion: null }),
 
-    /* ---------------- Dev test odası (host tarafı) ---------------- */
-
-    startCreatingTestRoom: () =>
-      set({ devTestRoom: { ...IDLE_DEV_TEST_ROOM, status: 'creating' } }),
-
-    setTestRoomCreated: ({ pin, quizTitle, totalQuestions }) =>
-      set({
-        devTestRoom: { ...IDLE_DEV_TEST_ROOM, status: 'lobby', pin, quizTitle, totalQuestions },
-      }),
-
-    setTestRoomBusy: () => updateDevRoom({ busy: true, error: null }),
-
-    setTestRoomPlayerCount: (pin, count) => {
-      if (get().devTestRoom.pin !== pin) return;
-      updateDevRoom({ playerCount: count });
-    },
-
-    setTestRoomQuestionStarted: ({ questionIndex, totalQuestions }) =>
-      updateDevRoom({
-        status: 'question',
-        questionIndex,
-        totalQuestions,
-        answeredCount: 0,
-        busy: false,
-      }),
-
-    setTestRoomAnswers: ({ answeredCount, totalPlayers }) =>
-      updateDevRoom({ answeredCount, playerCount: totalPlayers }),
-
-    setTestRoomQuestionEnded: () => updateDevRoom({ status: 'result', busy: false }),
-
-    setTestRoomFinished: () => updateDevRoom({ status: 'finished', busy: false }),
-
-    setTestRoomError: (message) =>
-      set((state) => ({
-        devTestRoom: {
-          ...state.devTestRoom,
-          status: state.devTestRoom.status === 'creating' ? 'idle' : state.devTestRoom.status,
-          busy: false,
-          error: message,
-        },
-      })),
-
-    setTestRoomClosed: (pin) => {
-      if (get().devTestRoom.pin !== pin) return;
-      set({ devTestRoom: { ...IDLE_DEV_TEST_ROOM, error: 'Test odası kapatıldı.' } });
-    },
-
-    reset: () => set({ ...INITIAL_GAME_STATE, devTestRoom: IDLE_DEV_TEST_ROOM }),
+    reset: () => set(INITIAL_GAME_STATE),
   };
 });
