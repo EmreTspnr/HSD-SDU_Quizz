@@ -25,6 +25,7 @@ export const SOCKET_EVENTS = {
   ROOM_ERROR: 'room:error',
   PLAYER_REJOINED: 'player:rejoined',
   ROOM_CLOSED: 'room:closed',
+  ROOM_HOST_STATUS: 'room:host_status',
 } as const;
 
 export type SocketEventName = (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];

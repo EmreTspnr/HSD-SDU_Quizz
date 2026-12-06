@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { CheckCircle2, CircleMinus, Clock, Flame, Loader2, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Flame, Loader2, XCircle } from 'lucide-react';
 import { OPTION_COLORS } from '@/shared/ui';
+import type { QuestionOption } from '@/shared/contracts';
 import { usePlayerStore } from '../store/usePlayerStore';
 import { StatusNote } from './StatusNote';
 
@@ -10,6 +11,7 @@ export function ResultScreen() {
   const result = usePlayerStore((state) => state.lastResult);
   const answerStatus = usePlayerStore((state) => state.answerStatus);
   const correctOptionId = usePlayerStore((state) => state.correctOptionId);
+  const selectedOptionId = usePlayerStore((state) => state.selectedOption);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // Sonuç geldiğinde ekran okuyucu ve klavye odağı başlığa gelsin
@@ -26,22 +28,15 @@ export function ResultScreen() {
     );
   }
 
-  // Backend cevapsız oyuncuya da isCorrect:false gönderir; ayrımı yerel cevap durumundan yaparız.
-  // Sonuç ekranına yeniden bağlanarak dönüldüyse cevap verilip verilmediği bilinmez.
-  const verdict = result.isCorrect
-    ? 'correct'
-    : answerStatus === 'answered'
-      ? 'wrong'
-      : answerStatus === 'unknown'
-        ? 'unscored'
-        : 'missed';
-  // Yeniden bağlanınca soru metni gelmeyebilir; o zaman sadece şık harfi gösterilir
-  const correctOption = correctOptionId
-    ? (question?.options.find((option) => option.id === correctOptionId) ?? {
-        id: correctOptionId,
-        text: '',
-      })
-    : null;
+  // Backend cevapsız oyuncuya da isCorrect:false gönderir; ayrımı cevap durumundan yaparız.
+  // (Yeniden bağlanınca bu durum player:rejoined.hasAnswered'dan gelir.)
+  const didAnswer = answerStatus === 'answered';
+  const verdict = result.isCorrect ? 'correct' : didAnswer ? 'wrong' : 'missed';
+  const findOption = (id: string | null) =>
+    question?.options.find((option) => option.id === id) ?? null;
+  const myOption = didAnswer ? findOption(selectedOptionId) : null;
+  // Doğru bildiyse doğru cevap zaten kendi cevabı; ayrıca gösterme
+  const correctOption = result.isCorrect ? null : findOption(correctOptionId);
   const isLastQuestion = question
     ? question.questionIndex + 1 >= question.totalQuestions
     : false;
@@ -62,12 +57,6 @@ export function ResultScreen() {
     missed: {
       title: 'Cevap vermedin',
       Icon: Clock,
-      slab: 'bg-slate-800 text-slate-50',
-      icon: 'text-slate-300',
-    },
-    unscored: {
-      title: 'Puan alamadın',
-      Icon: CircleMinus,
       slab: 'bg-slate-800 text-slate-50',
       icon: 'text-slate-300',
     },
@@ -97,22 +86,11 @@ export function ResultScreen() {
         </p>
       </div>
 
-      {correctOption && !result.isCorrect && (
-        <div className="mt-6">
-          <p className="text-sm font-semibold text-slate-300">Doğru cevap</p>
-          <p className="mt-2 flex items-center gap-3 text-lg font-bold text-slate-50">
-            <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-black ${
-                // C (sarı) kendi koyu metin rengini OPTION_COLORS'tan alır
-                correctOption.id === 'C' ? '' : 'text-white'
-              } ${OPTION_COLORS[correctOption.id]}`}
-              aria-hidden="true"
-            >
-              {correctOption.id}
-            </span>
-            {correctOption.text}
-          </p>
-        </div>
+      {(myOption || correctOption) && (
+        <dl className="mt-6 space-y-4">
+          {myOption && <AnswerRow label="Senin cevabın" option={myOption} />}
+          {correctOption && <AnswerRow label="Doğru cevap" option={correctOption} />}
+        </dl>
       )}
 
       <dl className="mt-6 divide-y divide-slate-800 border-t border-slate-800">
@@ -141,5 +119,27 @@ export function ResultScreen() {
           : 'Host sonraki soruya geçince devam edeceğiz.'}
       </StatusNote>
     </section>
+  );
+}
+
+/** Etiket + renkli şık harfi + şık metni (ör. "Senin cevabın: [A] Python") */
+function AnswerRow({ label, option }: { label: string; option: QuestionOption }) {
+  return (
+    <div>
+      <dt className="text-sm font-semibold text-slate-300">{label}</dt>
+      <dd className="mt-2 flex items-center gap-3 text-lg font-bold text-slate-50">
+        <span
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-black ${
+            // C (sarı) kendi koyu metin rengini OPTION_COLORS'tan alır
+            option.id === 'C' ? '' : 'text-white'
+          } ${OPTION_COLORS[option.id]}`}
+          aria-hidden="true"
+        >
+          {option.id}
+        </span>
+        <span className="sr-only">{option.id} şıkkı: </span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{option.text}</span>
+      </dd>
+    </div>
   );
 }
